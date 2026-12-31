@@ -1,5 +1,15 @@
 # Install MRI Rust
 
+## Directly from GitHub
+
+With Rust 1.99 or newer, install the current source without waiting for
+the first crates.io release.
+
+```sh
+cargo install --locked --git https://github.com/mri-rust/mri-rust.git mri
+mri fake --help
+```
+
 ## From the checkout
 
 Use Rust 1.99 or newer. Run in the directory containing the workspace Cargo.toml.

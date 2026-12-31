@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, target: aarch64-apple-darwin, key: mac_arm }
+          - { os: macos-26-intel, target: aarch64-apple-darwin, key: mac_arm }
           - { os: macos-26-intel, target: x86_64-apple-darwin, key: mac_intel }
           - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, key: linux_intel }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, key: linux_arm }
@@ -37,8 +37,13 @@ jobs:
           set -euo pipefail
           cargo build --locked --release -p mri --target "$TARGET"
           command="target/$TARGET/release/mri"
-          "$command" fake --shape 4,5,6
-          "$command" info phantom.nii.gz
+          # As in HL7 Rust, build both Mac architectures on available Intel runners.
+          if [[ "$KEY" == mac_arm ]]; then
+            file "$command" | grep -F arm64
+          else
+            "$command" fake --shape 4,5,6
+            "$command" info phantom.nii.gz
+          fi
           python bin/package "$KEY"
       - if: runner.os == 'Windows'
         run: choco pack target/chocolatey/mri.nuspec --output-directory target/dist
