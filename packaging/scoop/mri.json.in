@@ -1,0 +1,13 @@
+{
+  "version": "$version",
+  "description": "Read, write and process MRI volumes and generate synthetic NIfTI images",
+  "homepage": "https://mri-rust.github.io/",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "$base/$windows",
+      "hash": "$windows_hash"
+    }
+  },
+  "bin": "mri.exe"
+}

@@ -1,0 +1,37 @@
+class Mri < Formula
+  desc "Read, write and process NIfTI images and generate MRI phantoms"
+  homepage "https://mri-rust.github.io/"
+  version "$version"
+  license "MIT"
+
+  on_macos do
+    on_arm do
+      url "$base/$mac_arm"
+      sha256 "$mac_arm_hash"
+    end
+    on_intel do
+      url "$base/$mac_intel"
+      sha256 "$mac_intel_hash"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "$base/$linux_arm"
+      sha256 "$linux_arm_hash"
+    end
+    on_intel do
+      url "$base/$linux_intel"
+      sha256 "$linux_intel_hash"
+    end
+  end
+
+  def install
+    bin.install "mri"
+  end
+
+  test do
+    system "#{bin}/mri", "fake", "--shape", "4,5,6", "-o", "test.nii"
+    assert_match "4 × 5 × 6", shell_output("#{bin}/mri info test.nii")
+  end
+end

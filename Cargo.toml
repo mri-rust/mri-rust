@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+members = ["mri", "mri-core", "mri-nifti", "mri-process", "mri-fake", "mri-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+repository = "https://github.com/mri-rust/mri-rust"
+homepage = "https://mri-rust.github.io"
+license = "MIT"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+overflow-checks = true
+lto = "thin"

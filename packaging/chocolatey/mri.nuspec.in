@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>mri</id>
+    <version>$version</version>
+    <title>MRI Rust</title>
+    <authors>MRI Rust contributors</authors>
+    <projectUrl>https://mri-rust.github.io/</projectUrl>
+    <licenseUrl>https://github.com/mri-rust/mri-rust/blob/mri-v$version/LICENSE.md</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <tags>mri nifti imaging cli</tags>
+    <summary>Read and write NIfTI volumes from the command line.</summary>
+    <description>Generate synthetic MRI data, inspect voxel statistics, normalize intensities and threshold 3D volumes. Includes the Windows x64 executable.</description>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Build per-platform archives and render manifests from their actual digests."""
+import hashlib
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import tomllib
+import zipfile
+from pathlib import Path
+from string import Template
+
+root = Path(__file__).resolve().parents[1]
+out = root / "target/dist"
+out.mkdir(exist_ok=True, parents=True)
+version = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+base = f"https://github.com/mri-rust/mri-rust/releases/download/mri-v{version}"
+targets = {
+    "mac_arm": "aarch64-apple-darwin",
+    "mac_intel": "x86_64-apple-darwin",
+    "linux_arm": "aarch64-unknown-linux-musl",
+    "linux_intel": "x86_64-unknown-linux-musl",
+    "windows": "x86_64-pc-windows-gnu",
+}
+
+
+def archive_name(key):
+    suffix = ".zip" if key == "windows" else ".tar.gz"
+    return f"mri-{version}-{targets[key]}{suffix}"
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def render(template, dest, **values):
+    source = (root / "packaging" / template).read_text(encoding="utf-8")
+    dest.write_text(Template(source).substitute(version=version, **values), encoding="utf-8")
+
+
+def deb(binary, arch):
+    with tempfile.TemporaryDirectory() as directory:
+        tree = Path(directory)
+        tree.chmod(0o755)
+        for sub in ("DEBIAN", "usr/bin", "usr/share/doc/mri"):
+            (tree / sub).mkdir(parents=True)
+        render("apt/control.in", tree / "DEBIAN/control", arch=arch)
+        shutil.copy(binary, tree / "usr/bin/mri")
+        (tree / "usr/bin/mri").chmod(0o755)
+        shutil.copy(root / "LICENSE.md", tree / "usr/share/doc/mri/copyright")
+        subprocess.run(["dpkg-deb", "--root-owner-group", "--build", tree,
+                        out / f"mri_{version}_{arch}.deb"], check=True)
+
+
+def package(key):
+    binary = root / "target" / targets[key] / "release" / ("mri.exe" if key == "windows" else "mri")
+    archive = out / archive_name(key)
+    if key == "windows":
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+            bundle.write(binary, "mri.exe")
+            bundle.write(root / "LICENSE.md", "LICENSE.md")
+        # Chocolatey automatically generates a shim for tools/mri.exe.
+        choco = root / "target/chocolatey"
+        tools = choco / "tools"
+        tools.mkdir(parents=True, exist_ok=True)
+        shutil.copy(binary, tools / "mri.exe")
+        shutil.copy(root / "LICENSE.md", tools / "LICENSE.txt")
+        render("chocolatey/mri.nuspec.in", choco / "mri.nuspec")
+        (tools / "VERIFICATION.txt").write_text(
+            f"Extract mri.exe from {base}/{archive.name}\n"
+            f"Compare its SHA-256 with {digest(binary)}\n")
+    else:
+        with tarfile.open(archive, "w:gz") as bundle:
+            bundle.add(binary, "mri")
+            bundle.add(root / "LICENSE.md", "LICENSE.md")
+        if key.startswith("linux"):
+            deb(binary, "arm64" if key == "linux_arm" else "amd64")
+
+
+def manifests():
+    values = {"base": base}
+    for key in targets:
+        values[key] = archive_name(key)
+        values[key + "_hash"] = digest(out / values[key])
+    render("homebrew/mri.rb.in", out / "mri.rb", **values)
+    render("scoop/mri.json.in", out / "mri.json", **values)
+    files = sorted(p for p in out.iterdir() if p.is_file() and p.name != "SHA256SUMS")
+    (out / "SHA256SUMS").write_text("".join(f"{digest(p)}  {p.name}\n" for p in files))
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["manifests"]:
+        manifests()
+    elif len(sys.argv) == 2 and sys.argv[1] in targets:
+        package(sys.argv[1])
+    else:
+        sys.exit("usage: bin/package " + "|".join([*targets, "manifests"]))

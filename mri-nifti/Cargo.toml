@@ -1,0 +1,20 @@
+[package]
+name = "mri-nifti"
+description = "Read and write single-file NIfTI-1 MRI volumes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["mri", "nifti", "neuroimaging"]
+
+[lints]
+workspace = true
+
+[dependencies]
+mri-core = { version = "0.1.0", path = "../mri-core" }
+nifti = "0.18"
+ndarray = "0.17"
+flate2 = "1"
+tempfile = "3"

@@ -1,0 +1,10 @@
+Package: mri
+Version: $version
+Architecture: $arch
+Maintainer: MRI Rust contributors <mri-rust@users.noreply.github.com>
+Section: science
+Priority: optional
+Homepage: https://mri-rust.github.io/
+Description: NIfTI image tools for magnetic resonance imaging
+ Generate synthetic volumes, inspect and convert 3D images,
+ normalize intensities and write binary masks.

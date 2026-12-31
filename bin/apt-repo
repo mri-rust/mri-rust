@@ -1,0 +1,25 @@
+#!/bin/sh
+# Assemble a signed flat APT repository. The caller chooses the signing key.
+set -eu
+: "${GPG_KEY_ID:?Set GPG_KEY_ID to the signing key fingerprint}"
+cd "$(dirname "$0")/../target"
+repo=${APT_DIR:-apt}
+mkdir -p "$repo"
+cp dist/mri_*_amd64.deb dist/mri_*_arm64.deb "$repo"/
+cd "$repo"
+dpkg-scanpackages --multiversion . /dev/null > Packages
+gzip -9nc Packages > Packages.gz
+{
+    printf 'Origin: MRI Rust\nLabel: MRI Rust\nArchitectures: amd64 arm64\n'
+    LC_ALL=C date -u '+Date: %a, %d %b %Y %H:%M:%S UTC'
+    echo SHA256:
+    for index in Packages Packages.gz; do
+        hash=$(shasum -a 256 "$index" | cut -d' ' -f1)
+        printf ' %s %16d %s\n' "$hash" "$(wc -c < "$index")" "$index"
+    done
+} > Release
+gpg --batch --yes --local-user "$GPG_KEY_ID" --armor --detach-sign -o Release.gpg Release
+gpg --batch --yes --local-user "$GPG_KEY_ID" --clearsign -o InRelease Release
+gpg --armor --export "$GPG_KEY_ID" > mri.asc
+test -s mri.asc
+gpg --verify InRelease

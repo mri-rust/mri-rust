@@ -1,0 +1,33 @@
+[package]
+name = "mri"
+description = "MRI volume tools with optional NIfTI, processing, synthetic data and CLI features"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["mri", "nifti", "neuroimaging"]
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "mri"
+path = "src/main.rs"
+required-features = ["cli"]
+doc = false
+
+[features]
+default = ["nifti", "process", "fake", "cli"]
+nifti = ["dep:mri-nifti"]
+process = ["dep:mri-process"]
+fake = ["dep:mri-fake"]
+cli = ["dep:mri-cli"]
+
+[dependencies]
+mri-core = { version = "0.1.0", path = "../mri-core" }
+mri-fake = { version = "0.1.0", path = "../mri-fake", optional = true }
+mri-nifti = { version = "0.1.0", path = "../mri-nifti", optional = true }
+mri-process = { version = "0.1.0", path = "../mri-process", optional = true }
+mri-cli = { version = "0.1.0", path = "../mri-cli", optional = true }

@@ -1,0 +1,23 @@
+[package]
+name = "mri-cli"
+description = "Command-line tools for MRI volumes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["mri", "nifti", "neuroimaging"]
+
+[lints]
+workspace = true
+
+[dependencies]
+mri-core = { version = "0.1.0", path = "../mri-core" }
+mri-fake = { version = "0.1.0", path = "../mri-fake" }
+mri-nifti = { version = "0.1.0", path = "../mri-nifti" }
+mri-process = { version = "0.1.0", path = "../mri-process" }
+clap = { version = "4.6", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"

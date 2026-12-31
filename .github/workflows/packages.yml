@@ -1,0 +1,80 @@
+name: Packages
+on:
+  workflow_dispatch:
+  push:
+    tags: ['mri-v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin, key: mac_arm }
+          - { os: macos-26-intel, target: x86_64-apple-darwin, key: mac_intel }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, key: linux_intel }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, key: linux_arm }
+          - { os: windows-latest, target: x86_64-pc-windows-gnu, key: windows }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build and smoke test
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          KEY: ${{ matrix.key }}
+        run: |
+          set -euo pipefail
+          cargo build --locked --release -p mri --target "$TARGET"
+          command="target/$TARGET/release/mri"
+          "$command" fake --shape 4,5,6
+          "$command" info phantom.nii.gz
+          python bin/package "$KEY"
+      - if: runner.os == 'Windows'
+        run: choco pack target/chocolatey/mri.nuspec --output-directory target/dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: package-${{ matrix.key }}
+          path: target/dist/
+          if-no-files-found: error
+  assemble:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: target/dist
+      - run: |
+          bin/package manifests
+          bin/test-packages
+          python3 -m json.tool target/dist/mri.json
+          (cd target/dist && sha256sum --check SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: release
+          path: target/dist/
+      - name: Attach packages to the tagged release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version target/dist/mri.json)
+          test "$GITHUB_REF_NAME" = "mri-v$version"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes target/dist/*
