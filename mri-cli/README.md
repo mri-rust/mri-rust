@@ -14,3 +14,17 @@ mri threshold scaled.nii mask.nii.gz --cutoff 0.5
 ```
 
 Use new output filenames. Existing files are never replaced.
+
+## Processing on main
+
+```sh
+mri stats data.nii --mask mask.nii.gz
+mri normalize data.nii clipped.nii --mask mask.nii.gz --percentiles 2 98 --report
+mri normalize data.nii z.nii --mask mask.nii.gz --zscore --report
+mri smooth data.nii smoothed.nii --fwhm-mm 2
+mri threshold data.nii second.nii --cutoff 75
+mri overlap mask.nii.gz second.nii
+```
+
+Masks must be binary and have the same grid and geometry as the image.
+The normalization commands set values outside the mask to zero.

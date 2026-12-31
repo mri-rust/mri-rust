@@ -1,5 +1,61 @@
 # MRI Rust tasks
 
+## MRI processing assessment, 2026-12-31
+
+**Recommendation.** Build a reproducible 3D intensity and mask workflow first.
+Measure the selected region before and after each transform. Keep raw input
+and spatial calibration intact. Keep all transforms opt-in. A normalization
+that works for one sequence or downstream task may behave differently on
+another, as illustrated by this [comparison across MRI protocols](https://pmc.ncbi.nlm.nih.gov/articles/PMC11842255/).
+
+### Implemented on main after 0.1.0
+
+Use `bin/ci` for Rust tests and `uv run --with nibabel --with scipy python bin/test-processing` for the independent comparisons.
+
+- [x] **Region statistics.** A large background can dominate an average.
+  Add voxel count, range, mean and population standard deviation for the
+  whole volume or a supplied binary mask. Reject mismatched grids and
+  empty regions. Compare with hand calculations and NumPy. See
+  [FSL image statistics](https://fsl.fmrib.ox.ac.uk/fsl/docs/utilities/fslutils.html).
+- [x] **Percentile scaling.** A few bright outliers can compress the
+  contrast of the rest of an image. Offer explicit lower and upper
+  percentiles, clip the tails, and test interpolated bounds against NumPy.
+  Record the bounds used for reproducibility. See
+  [TorchIO intensity rescaling](https://docs.torchio.org/latest/transforms/preprocessing/RescaleIntensity/).
+- [x] **Region z-scores.** Calculate the mean and spread inside a mask
+  and zero the background. Check for zero variance before writing. Keep
+  min–max scaling as the default. See the [brain MRI normalization study](https://pmc.ncbi.nlm.nih.gov/articles/PMC7378556/).
+- [x] **Binary mask quality checks.** Report counts alongside Dice and
+  Jaccard overlap. Test identical, partial, disjoint, empty and shifted
+  masks. These measures miss the distance between disjoint shapes. See
+  [Taha and Hanbury on segmentation metrics](https://doi.org/10.1186/s12880-015-0068-x).
+- [x] **Physical smoothing.** Request Gaussian width in millimetres so
+  thick slices receive fewer voxel steps. Validate units, anisotropy and
+  edges against [NiBabel](https://nipy.org/nibabel/reference/nibabel.processing.html)
+  and [SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter.html).
+  Warn that smoothing blurs boundaries and should be applied only to
+  continuous intensities.
+
+### Follow-up experiments
+
+- [ ] **Bias field correction.** Intensity scaling cannot remove a spatial
+  gain gradient. Extend `mri-fake` with a known smooth multiplicative field
+  and a uniform foreground. Benchmark an opt-in N4 integration against
+  [SimpleITK](https://simpleitk.readthedocs.io/en/master/link_N4BiasFieldCorrection_docs.html).
+  Measure recovery of the known field and preservation of tissue contrast.
+- [ ] **Mask cleanup and boundary evaluation.** Compare connected-component
+  filtering and physical-radius closing on synthetic masks with holes and
+  disconnected islands. Include small valid components and measure surface
+  distances as well as overlap. Avoid automatic cleanup of user masks.
+- [ ] **Resampling.** After voxel/world coordinate tests, evaluate nearest
+  neighbour sampling for labels and linear interpolation for intensities.
+  Verify landmark position, axis order and field-of-view coverage against
+  [NiBabel resampling](https://nipy.org/nibabel/reference/nibabel.processing.html).
+- [ ] **Diffusion denoising.** Defer until 4D frames and gradients are
+  supported. Evaluate noise estimates on repeated synthetic acquisitions
+  before any interpolation or smoothing, following the [MRtrix guidance](https://mrtrix.readthedocs.io/en/dev/reference/commands/dwidenoise.html).
+  Do not market a spatial blur as diffusion noise correction.
+
 ## Ideas from the VoxBox review
 
 Reviewed the public feature description for [VoxBox 0.6.0 on crates.io](https://crates.io/crates/voxbox/0.6.0)
@@ -11,9 +67,8 @@ format specifications and our own synthetic fixtures.
 **Recommendation.** Start with machine-readable inspection and reliable
 spatial coordinates. These improve the existing CLI immediately and give
 future viewers, masks, and exports a common interpretation of voxel positions.
-Our current `info` computes statistics over a complete 3D image. The website
-previews one fixed synthetic volume. Neither can yet compare two scans or
-inspect a dataset without loading voxel values.
+The 0.1.0 `info` command computes statistics over a complete 3D image. The website
+previews one fixed synthetic volume. That release cannot compare two scans or inspect a dataset without loading voxel values.
 
 ### First milestone — inspect and verify a volume
 

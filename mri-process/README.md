@@ -7,3 +7,24 @@ maps intensities to [0, 1], with zero for constant input.
 `threshold(&mut volume, cutoff)` writes one for values at or above the
 cutoff and zero elsewhere. Both transformations preserve geometry and
 reject nonfinite values before making changes.
+
+## Region and mask processing
+
+```rust
+use mri_core::Volume;
+use mri_process::{Normalization, normalize_with, region_stats};
+
+let mut image = Volume::new([3, 1, 1], vec![0., 10., 20.]).unwrap();
+let mask = Volume::new([3, 1, 1], vec![0., 1., 1.]).unwrap();
+let summary = region_stats(&image, Some(&mask)).unwrap();
+assert_eq!(summary.mean, 15.);
+normalize_with(&mut image, Some(&mask), Normalization::ZScore).unwrap();
+assert_eq!(image.voxels(), &[0., -1., 1.]);
+```
+
+Use `Normalization::Percentiles { low: 2., high: 98. }` for clipped scaling.
+The returned `Fit` records the input intensity bounds or mean and population
+standard deviation. Masks must be binary with identical shape and geometry.
+`overlap` reports Dice and Jaccard with the associated foreground counts.
+`smooth(&mut image, 2.)` applies a 2 mm FWHM Gaussian to continuous data
+on an orthogonal grid with known spatial units.

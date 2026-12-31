@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Compare the CLI to independent NumPy and SciPy operations on synthetic scans."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+import nibabel as nib
+import numpy as np
+from scipy.ndimage import gaussian_filter
+
+subprocess.run(["cargo", "build", "--locked", "-p", "mri"], check=True)
+cmd = Path("target/debug/mri").resolve()
+rng = np.random.default_rng(42)
+affine = np.array([[0, -1.25, 0, 52], [1, 0, 0, 20], [0, 0, -2.5, 15], [0, 0, 0, 1]])
+with tempfile.TemporaryDirectory() as temp:
+    root = Path(temp)
+
+    def run(*args):
+        lines = subprocess.check_output([cmd, *args], cwd=root, text=True).splitlines()
+        return {name: float(value) for name, value in (line.split(": ") for line in lines)}
+
+    def save(name, array):
+        image = nib.Nifti1Image(array.astype(np.float32), affine)
+        image.header.set_xyzt_units("mm")
+        nib.save(image, root / name)
+
+    def verify(name, expected):
+        image = nib.load(root / name)
+        np.testing.assert_allclose(image.affine, affine)
+        np.testing.assert_allclose(image.get_fdata(), expected, rtol=2e-6, atol=2e-6)
+
+    for i, shape in enumerate([(17, 21, 9), (1, 6, 4), (3, 1, 5), (2, 2, 1)]):
+        data = rng.standard_normal(shape).astype(np.float32)
+        save("input.nii.gz", data)
+        output = f"filtered-{i}.nii"
+        run("smooth", "input.nii.gz", output, "--fwhm-mm", "4")
+        sigma = 4 / np.sqrt(8 * np.log(2)) / nib.affines.voxel_sizes(affine)
+        verify(output, gaussian_filter(data, sigma, mode="reflect", truncate=4))
+
+    data = rng.standard_normal((12, 10, 8)).astype(np.float32)
+    data[0, 0, 0] = 500
+    roi = data > -0.5
+    save("image.nii", data)
+    save("mask.nii", roi)
+    stats = run("stats", "image.nii", "--mask", "mask.nii")
+    sample = data[roi].astype(np.float64)
+    assert stats["count"] == sample.size
+    np.testing.assert_allclose([stats["mean"], stats["std_dev"]], [sample.mean(), sample.std()])
+    run("normalize", "image.nii", "z.nii", "--mask", "mask.nii", "--zscore")
+    expected = np.zeros_like(data)
+    expected[roi] = (sample - sample.mean()) / sample.std()
+    verify("z.nii", expected)
+    limits = run("normalize", "image.nii", "range.nii", "--mask", "mask.nii",
+                 "--percentiles", "2", "98", "--report")
+    low, high = np.percentile(sample, [2, 98])
+    np.testing.assert_allclose([limits["low"], limits["high"]], [low, high])
+    expected[roi] = np.clip((sample - low) / (high - low), 0, 1)
+    verify("range.nii", expected)
+    other = data < 1
+    save("other.nii", other)
+    overlap = run("overlap", "mask.nii", "other.nii")
+    np.testing.assert_allclose(overlap["dice"], 2 * (roi & other).sum() / (roi.sum() + other.sum()))
+    np.testing.assert_allclose(overlap["jaccard"], (roi & other).sum() / (roi | other).sum())
+    print("NumPy, NiBabel and SciPy processing checks passed")

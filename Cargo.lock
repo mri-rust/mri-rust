@@ -258,7 +258,7 @@ dependencies = [
 
 [[package]]
 name = "mri"
-version = "0.1.0"
+version = "0.2.0-dev.1"
 dependencies = [
  "mri-cli",
  "mri-core",
@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "mri-cli"
-version = "0.1.0"
+version = "0.2.0-dev.1"
 dependencies = [
  "clap",
  "mri-core",
@@ -281,18 +281,18 @@ dependencies = [
 
 [[package]]
 name = "mri-core"
-version = "0.1.0"
+version = "0.2.0-dev.1"
 
 [[package]]
 name = "mri-fake"
-version = "0.1.0"
+version = "0.2.0-dev.1"
 dependencies = [
  "mri-core",
 ]
 
 [[package]]
 name = "mri-nifti"
-version = "0.1.0"
+version = "0.2.0-dev.1"
 dependencies = [
  "flate2",
  "mri-core",
@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "mri-process"
-version = "0.1.0"
+version = "0.2.0-dev.1"
 dependencies = [
  "mri-core",
 ]

@@ -1,6 +1,7 @@
 //! Command-line tools for MRI volumes.
 use clap::{Parser, Subcommand};
 use mri_nifti::{Result, read, write};
+use mri_process::{Fit, Normalization};
 use std::{path::PathBuf, process::ExitCode};
 
 #[derive(Parser)]
@@ -35,8 +36,40 @@ enum Command {
     Info { input: PathBuf },
     /// Rewrite a volume as float32, optionally changing compression
     Convert { input: PathBuf, output: PathBuf },
-    /// Scale intensities to [0, 1] (constant images become zero)
-    Normalize { input: PathBuf, output: PathBuf },
+    /// Measure voxel count, range, mean and population standard deviation
+    Stats {
+        input: PathBuf,
+        /// Restrict the region to ones in a matching binary mask
+        #[arg(long)]
+        mask: Option<PathBuf>,
+    },
+    /// Scale to [0, 1] by default, optionally using a region or robust limits
+    Normalize {
+        input: PathBuf,
+        output: PathBuf,
+        /// Fit inside this binary mask and zero all other voxels
+        #[arg(long)]
+        mask: Option<PathBuf>,
+        /// Clip to interpolated percentile bounds before scaling to [0, 1]
+        #[arg(long, num_args=2, value_names=["LOW","HIGH"], conflicts_with="zscore")]
+        percentiles: Option<Vec<f64>>,
+        /// Standardize to population mean zero and standard deviation one
+        #[arg(long)]
+        zscore: bool,
+        /// Print the fitted input range or z-score parameters
+        #[arg(long)]
+        report: bool,
+    },
+    /// Compare two matching binary masks with Dice and Jaccard scores
+    Overlap { first: PathBuf, second: PathBuf },
+    /// Gaussian smoothing for continuous intensities (avoid label images)
+    Smooth {
+        input: PathBuf,
+        output: PathBuf,
+        /// Full width at half maximum in millimetres
+        #[arg(long)]
+        fwhm_mm: f64,
+    },
     /// Write a binary mask where intensity is at least the cutoff
     Threshold {
         input: PathBuf,
@@ -90,10 +123,58 @@ fn execute(command: Command) -> Result<()> {
             Ok(())
         }
         Command::Convert { input, output } => write(output, &read(input)?),
-        Command::Normalize { input, output } => {
-            let mut v = read(input)?;
-            mri_process::normalize(&mut v)?;
-            write(output, &v)
+        Command::Stats { input, mask } => {
+            let image = read(input)?;
+            let mask = mask.map(read).transpose()?;
+            let s = mri_process::region_stats(&image, mask.as_ref())?;
+            println!(
+                "count: {}\nmin: {}\nmax: {}\nmean: {}\nstd_dev: {}",
+                s.count, s.min, s.max, s.mean, s.std_dev
+            );
+            Ok(())
+        }
+        Command::Normalize {
+            input,
+            output,
+            mask,
+            percentiles,
+            zscore,
+            report,
+        } => {
+            let mut image = read(input)?;
+            let mask = mask.map(read).transpose()?;
+            let method = match percentiles.as_deref() {
+                Some(&[low, high]) => Normalization::Percentiles { low, high },
+                Some(_) => return Err("expected two percentiles".into()),
+                None if zscore => Normalization::ZScore,
+                None => Normalization::MinMax,
+            };
+            let fit = mri_process::normalize_with(&mut image, mask.as_ref(), method)?;
+            write(output, &image)?;
+            if report {
+                match fit {
+                    Fit::Range { low, high } => println!("low: {low}\nhigh: {high}"),
+                    Fit::ZScore { mean, std_dev } => println!("mean: {mean}\nstd_dev: {std_dev}"),
+                }
+            }
+            Ok(())
+        }
+        Command::Overlap { first, second } => {
+            let o = mri_process::overlap(&read(first)?, &read(second)?)?;
+            println!(
+                "first: {}\nsecond: {}\nintersection: {}\nunion: {}\ndice: {}\njaccard: {}",
+                o.first, o.second, o.intersection, o.union, o.dice, o.jaccard
+            );
+            Ok(())
+        }
+        Command::Smooth {
+            input,
+            output,
+            fwhm_mm,
+        } => {
+            let mut image = read(input)?;
+            mri_process::smooth(&mut image, fwhm_mm)?;
+            write(output, &image)
         }
         Command::Threshold {
             input,

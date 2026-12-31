@@ -76,3 +76,47 @@ mod tests {
         assert_eq!(v.voxels()[0], 3.);
     }
 }
+
+mod region;
+mod smooth;
+
+pub use region::{Fit, Normalization, Overlap, RegionStats, normalize_with, overlap, region_stats};
+pub use smooth::smooth;
+
+/// Errors for operations with region, grid or physical scale constraints.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ProcessError {
+    GridMismatch,
+    InvalidMask,
+    EmptyRegion,
+    NonFinite,
+    Percentiles,
+    CollapsedRange,
+    ZeroVariance,
+    Width,
+    Units,
+    Spacing,
+    Shear,
+    KernelSize,
+}
+
+impl std::fmt::Display for ProcessError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::GridMismatch => "images must have identical shape and spatial metadata",
+            Self::InvalidMask => "mask voxels must be exactly zero or one",
+            Self::EmptyRegion => "no foreground voxels selected",
+            Self::NonFinite => "image intensities must be finite",
+            Self::Percentiles => "percentiles must satisfy 0 <= low < high <= 100",
+            Self::CollapsedRange => "selected percentiles have the same intensity",
+            Self::ZeroVariance => "z-scores require nonzero variance",
+            Self::Width => "FWHM must be positive and finite",
+            Self::Units => "smoothing requires known spatial units",
+            Self::Spacing => "smoothing requires positive finite axis lengths",
+            Self::Shear => "smoothing requires orthogonal voxel axes",
+            Self::KernelSize => "Gaussian radius exceeds 128 voxels, reduce FWHM",
+        })
+    }
+}
+impl std::error::Error for ProcessError {}
