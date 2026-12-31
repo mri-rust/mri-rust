@@ -4,7 +4,7 @@ Read, write, and process 3D magnetic resonance images in Rust. Start with a
 synthetic phantom and inspect the result in the [interactive documentation](https://mri-rust.github.io/).
 
 ```sh
-cargo install --locked --path mri
+cargo install mri
 mri fake --help
 mri fake --seed 42 --shape 128,128,41 -o scan.nii.gz
 mri info scan.nii.gz
@@ -13,7 +13,7 @@ mri normalize scan.nii scaled.nii
 mri threshold scaled.nii mask.nii.gz --cutoff 0.5
 ```
 
-Run from the workspace root with Rust 1.99 or later. Use fresh filenames.
+Install [mri from crates.io](https://crates.io/crates/mri) with Rust 1.99 or later. Use fresh filenames.
 See [INSTALL.md](INSTALL.md) for Cargo, Homebrew, Chocolatey, Scoop, and APT.
 
 ## Libraries
@@ -28,12 +28,11 @@ See [INSTALL.md](INSTALL.md) for Cargo, Homebrew, Chocolatey, Scoop, and APT.
 | [mri-cli](mri-cli/) | `cli` | Argument parsing and command implementations |
 
 The wrapper enables all four features by default for `cargo install mri`.
-Library users can disable defaults to avoid building the CLI. For example,
-in a sibling project set the path to the wrapper directory.
+Library users can disable defaults and enable only the features they need.
 
 ```toml
 [dependencies]
-mri = { path = "../mri", default-features = false, features = ["fake", "nifti", "process"] }
+mri = { version = "0.1", default-features = false, features = ["fake", "nifti", "process"] }
 ```
 
 ```rust

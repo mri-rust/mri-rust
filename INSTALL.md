@@ -1,9 +1,18 @@
 # Install MRI Rust
 
+## From crates.io
+
+Install [mri](https://crates.io/crates/mri) with Rust 1.99 or newer.
+
+```sh
+cargo install mri
+mri --version
+mri fake --help
+```
+
 ## Directly from GitHub
 
-With Rust 1.99 or newer, install the current source without waiting for
-the first crates.io release.
+To build the current main branch, run
 
 ```sh
 cargo install --locked --git https://github.com/mri-rust/mri-rust.git mri
@@ -26,13 +35,12 @@ The standalone CLI crate can also be installed with
 
 ## Package channels
 
-This checkout contains the packaging definitions. The following commands
-require the respective registry release or repository setup. No public
-package availability is assumed.
+Cargo is available now. The other channels require a separate package
+release and the repository or feed setup described below.
 
 | Channel | One-time setup or prerequisite | Install |
 | --- | --- | --- |
-| Cargo | Release the six crates on crates.io | `cargo install mri` |
+| Cargo | Rust 1.99 or newer | `cargo install mri` |
 | Homebrew | After the formula is published, run `brew tap mri-rust/tap` | `brew install mri` |
 | Chocolatey | Use a feed containing the approved package, or add the local feed below | `choco install mri` |
 | Scoop | After the bucket is published, run `scoop bucket add mri-rust https://github.com/mri-rust/scoop-bucket` | `scoop install mri` |
