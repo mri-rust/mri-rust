@@ -29,8 +29,8 @@ An assessment does not authorize a non-Rust fallback.
 Verify compliance by reviewing the resolved dependency features, build
 scripts and native linkage for each target. Exercise builds, tests,
 commands and package generation without Python or a native MRI backend.
-The [migration checklist](../tasks.md#pure-rust-migration) tracks existing
-violations, including the current N4 adapter.
+See the [migration checklist](../tasks.md#pure-rust-migration) for validation
+coverage and remaining work.
 
 ## Volume and command conventions
 
@@ -104,8 +104,13 @@ violations, including the current N4 adapter.
   normalized to the interval [−1, 1] on each axis. Background is zero.
 - `bias-correct` must estimate the [N4 bias field](https://pmc.ncbi.nlm.nih.gov/articles/PMC3071855/)
   in process with pure Rust. Use iteration limits 30, 20 and 10 on the
-  full input grid. Fit on
-  positive intensities or an explicit matching binary mask containing
+  full input grid. Use one, two and four cubic B-spline cells per axis
+  on successive levels. Sharpen the selected log-intensity histogram
+  (200 bins, Gaussian FWHM 0.15, Wiener noise parameter 0.01), fit
+  residuals and subtract each increment across the grid. Stop a level
+  when the coefficient of variation of the incremental correction falls
+  below 0.001. Constant foreground gives unit gain. Fit on positive
+  intensities or an explicit matching binary mask containing
   only positive samples. Reject empty regions, nonfinite intensities,
   singleton axes and invalid spacing. Use the same physical axis lengths
   as smoothing. Exponentiate the fitted log field on the original grid
@@ -129,7 +134,8 @@ coordinates. Use each image's own units to convert to millimetres. Apply
 the reference affine to destination voxel centres and the inverse source
 affine to the resulting world positions. `resample` requires previously
 aligned images. It cannot establish registration. Nearest interpolation
-rounds halfway upward. Linear interpolation weights eight corners. Outside
+rounds halfway upward, allowing 16 × f64 epsilon × max(1, index) for
+affine roundoff. Linear interpolation weights eight corners. Outside
 the source centre bounds, use zero, allowing 1e-7 voxel tolerance for
 roundoff. Copy the complete reference geometry to the output.
 

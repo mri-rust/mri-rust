@@ -12,7 +12,8 @@ mri fake --help
 
 ## Directly from GitHub
 
-To build the current main branch, run
+The public main branch predates this local Rust N4 integration. To build
+the public version, run
 
 ```sh
 cargo install --locked --git https://github.com/mri-rust/mri-rust.git mri
@@ -21,7 +22,10 @@ mri fake --help
 
 ## From the checkout
 
-Use Rust 1.99 or newer. Run in the directory containing the workspace Cargo.toml.
+Use Rust 1.99 or newer. While `itk` is unpublished, this development branch
+requires the sibling Rust workspace at `../../itk-rust/itk-rust` relative
+to the MRI workspace root. The dependency uses only `itk` and `itk-core`.
+Run in the directory containing the MRI workspace Cargo.toml.
 
 ```sh
 cargo install --locked --path mri
@@ -84,21 +88,12 @@ sudo apt update
 sudo apt install mri
 ```
 
-## Optional N4 backend
+## N4 bias correction
 
-On the development branch, `mri bias-correct` runs a local Python
-interpreter with SimpleITK and NumPy. All other commands run in Rust.
-Use a virtual environment and pass its interpreter to `--python`, or
-activate it and use the default `python3`. The command never installs
-packages itself.
+The development version runs N4 in process using Rust. The CLI includes
+the estimator and requires no additional interpreter or image libraries.
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install SimpleITK numpy
-mri bias-correct input.nii corrected.nii --mask mask.nii --python .venv/bin/python
+mri bias-correct input.nii corrected.nii --mask mask.nii
+mri bias-correct input.nii gain.nii --mask mask.nii --field-only
 ```
-
-On Windows use `.venv\Scripts\python.exe` for both Python paths.
-The backend runs in isolated mode, so packages installed only in the user
-site directory may be invisible. Use a trusted interpreter. The CLI passes
-voxel samples and a mask to the interpreter over local pipes.

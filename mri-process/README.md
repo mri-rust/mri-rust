@@ -33,5 +33,5 @@ on an orthogonal grid with known spatial units.
 
 - `filter_components` uses six-connected foreground. `close_mask` uses a ball in millimetres.
 - `voxel_to_world` and `world_to_voxel` use millimetres. `resample` takes a reference volume and an explicit `Interpolation` method.
-- `n4_field` requires a local Python environment with SimpleITK and NumPy. `correct_bias` applies a multiplicative field in Rust.
+- `n4_field(&image, mask.as_ref())` fits a multilevel N4 field in Rust using the [itk](https://github.com/itk-rust/itk-rust) image grid. `correct_bias` divides the input by the fitted field.
 - `gradients` checks FSL diffusion tables. Experimental `denoise` takes an unfiltered series and returns a denoised series and a 3D noise map.

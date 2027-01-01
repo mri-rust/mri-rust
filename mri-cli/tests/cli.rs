@@ -202,3 +202,38 @@ fn signal_and_zero_variance() {
     let constant = info("1");
     assert!(constant.contains("tsnr: undefined") && constant.contains("step: 1 unknown"));
 }
+
+#[test]
+fn clean_mask_removes_island_and_closes_hole() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut truth = mri_core::Volume::new([12, 11, 10], vec![0.; 1320]).unwrap();
+    truth.geometry.affine[2][2] = 2.;
+    truth.geometry.spacing[2] = 2.;
+    let index = |x: usize, y: usize, z: usize| x + 12usize * (y + 11usize * z);
+    for z in 2..9 {
+        for y in 2..9 {
+            for x in 2..9 {
+                truth.voxels_mut()[index(x, y, z)] = 1.;
+            }
+        }
+    }
+    let mut input = truth.clone();
+    input.voxels_mut()[index(5, 5, 5)] = 0.;
+    input.voxels_mut()[index(10, 10, 0)] = 1.;
+    mri_nifti::write(dir.path().join("input.nii"), &input).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_mri-cli"))
+        .current_dir(dir.path())
+        .args([
+            "clean-mask",
+            "input.nii",
+            "closed.nii",
+            "--min-voxels",
+            "5",
+            "--close-mm",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(mri_nifti::read(dir.path().join("closed.nii")).unwrap() == truth);
+}

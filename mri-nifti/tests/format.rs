@@ -98,3 +98,68 @@ fn four_dimensional_order_timing_and_frame_extraction() {
         assert!(read_series(&file).is_err());
     }
 }
+
+#[test]
+fn compressed_scaled_input_retains_both_transforms_in_raw_float_output() {
+    use flate2::{Compression, write::GzEncoder};
+    use std::io::Write;
+    // Assemble the earlier NiBabel interoperability fixture directly from
+    // NIfTI-1 offsets. Check exported bytes independently of the reader.
+    let mut header = [0_u8; 352];
+    header[..4].copy_from_slice(&348_i32.to_le_bytes());
+    for (i, v) in [
+        (40, 3_i16),
+        (42, 4),
+        (44, 5),
+        (46, 3),
+        (70, 4),
+        (72, 16),
+        (252, 1),
+        (254, 2),
+    ] {
+        header[i..i + 2].copy_from_slice(&v.to_le_bytes());
+    }
+    for (i, v) in [
+        (76, -1_f32),
+        (80, 1.),
+        (84, 1.25),
+        (88, 2.5),
+        (108, 352.),
+        (112, 1.5),
+        (116, -7.),
+        (264, std::f32::consts::FRAC_1_SQRT_2),
+        (268, 52.),
+        (272, 20.),
+        (276, 15.),
+        (284, -1.25),
+        (292, 52.),
+        (296, 1.),
+        (308, 20.),
+        (320, -2.5),
+        (324, 15.),
+    ] {
+        header[i..i + 4].copy_from_slice(&v.to_le_bytes());
+    }
+    header[123] = 2;
+    header[344..348].copy_from_slice(b"n+1\0");
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("scaled.nii.gz");
+    let mut gzip = GzEncoder::new(fs::File::create(&input).unwrap(), Compression::fast());
+    gzip.write_all(&header).unwrap();
+    let samples = (0_i16..60).map(|i| (i % 4) * 15 + (i / 4 % 5) * 3 + i / 20);
+    for v in samples.clone() {
+        gzip.write_all(&v.to_le_bytes()).unwrap();
+    }
+    gzip.finish().unwrap();
+    let output = dir.path().join("float.nii");
+    write(&output, &read(input).unwrap()).unwrap();
+    let bytes = fs::read(output).unwrap();
+    assert_eq!(&bytes[70..74], &[16, 0, 32, 0]);
+    assert_eq!(&bytes[76..92], &header[76..92]);
+    assert_eq!(&bytes[252..328], &header[252..328]);
+    assert_eq!(bytes[123], 2);
+    assert_eq!(bytes.len(), 352 + 60 * 4);
+    for (v, &chunk) in samples.zip(bytes[352..].as_chunks::<4>().0) {
+        assert_eq!(chunk, (f32::from(v) * 1.5 - 7.).to_le_bytes());
+    }
+}

@@ -94,7 +94,8 @@ fn sample(image: &Volume, mut p: [f64; 3], method: Interpolation) -> f32 {
     let [w, h, _] = shape;
     let at = |[x, y, z]: [usize; 3]| image.voxels()[x + w * (y + h * z)];
     if method == Interpolation::Nearest {
-        return at(p.map(|v| v.round() as usize));
+        // The affine product can put an exact half just below the tie.
+        return at(p.map(|v| (v + 16. * f64::EPSILON * v.max(1.)).round() as usize));
     }
     let lower = p.map(|v| v.floor() as usize);
     let mut sum = 0.;

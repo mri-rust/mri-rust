@@ -49,18 +49,13 @@ fn known_gain_and_invalid_n4_inputs() {
         p::correct_bias(&source, &gain),
         Err(E::NonPositive)
     ));
-    let missing = std::path::Path::new("/mri-test-missing-interpreter");
-    assert!(matches!(
-        p::n4_field(&source, None, missing),
-        Err(E::N4Backend)
-    ));
     source.voxels_mut()[0] = 0.;
     assert!(matches!(
-        p::n4_field(&source, Some(&image([2; 3], 1.)), missing),
+        p::n4_field(&source, Some(&image([2; 3], 1.))),
         Err(E::NonPositive)
     ));
     assert!(matches!(
-        p::n4_field(&source, Some(&image([2; 3], 0.)), missing),
+        p::n4_field(&source, Some(&image([2; 3], 0.))),
         Err(E::EmptyRegion)
     ));
 }
@@ -147,4 +142,118 @@ fn denoise_keeps_constant_frames_and_covers_uneven_edges() {
     }
     s.voxels_mut()[1] = f32::INFINITY;
     assert!(matches!(p::denoise(&s, 3), Err(E::NonFinite)));
+}
+
+#[test]
+fn n4_constant_and_invalid_regions() {
+    let mut input = image([4, 5, 6], 0.05);
+    let mut mask = image(input.shape(), 1.);
+    mask.voxels_mut()[0] = 0.;
+    input.voxels_mut()[0] = 1000.;
+    let field = p::n4_field(&input, Some(&mask)).unwrap();
+    assert_eq!(field.voxels(), &[1.; 120]);
+    input.voxels_mut()[0] = f32::NAN;
+    assert!(matches!(
+        p::n4_field(&input, Some(&mask)),
+        Err(E::NonFinite)
+    ));
+    assert!(matches!(
+        p::n4_field(&image([2, 1, 3], 1.), None),
+        Err(E::N4Shape)
+    ));
+    mask.geometry.units = 0;
+    assert!(matches!(p::n4_field(&mask, None), Err(E::Units)));
+}
+
+#[test]
+fn trilinear_and_nearest_on_flipped_permuted_grids() {
+    use p::Interpolation;
+    let mut src = Volume::new(
+        [6, 7, 8],
+        (0..336)
+            .map(|i| ((i % 6) * 56 + (i / 6 % 7) * 8 + i / 42) as f32)
+            .collect(),
+    )
+    .unwrap();
+    src.geometry.affine = [[1.5, 0., 0., 12.], [0., 2., 0., 7.], [0., 0., -2.5, 1.]];
+    src.geometry.spacing = [1.5, 2., 2.5];
+    src.geometry.qform_code = 1;
+    src.geometry.qfac = -1.;
+    src.geometry.offset = [12., 7., 1.];
+    let mut dest = image([13, 10, 12], 0.);
+    dest.geometry.affine = [
+        [0., -1., 0., 18.25],
+        [1., 0., 0., 6.125],
+        [0., 0., -2., 0.75],
+    ];
+    // Analytic inverse on a ramp. Linear interpolation reproduces it exactly.
+    for code in [0, 1] {
+        src.geometry.sform_code = code;
+        for method in [Linear, Nearest] {
+            let out = p::resample(&src, &dest, method).unwrap();
+            assert_eq!(out.geometry, dest.geometry);
+            for (i, &v) in out.voxels().iter().enumerate() {
+                let (x, y, z) = (
+                    (6.25 - (i / 13 % 10) as f64) / 1.5,
+                    (i.rem_euclid(13) as f64 - 0.875) / 2.,
+                    (0.25 + 2. * (i / 130) as f64) / 2.5,
+                );
+                let value = if !(0.0..=5.).contains(&x)
+                    || !(0.0..=6.).contains(&y)
+                    || !(0.0..=7.).contains(&z)
+                {
+                    0.
+                } else if matches!(method, Interpolation::Nearest) {
+                    56. * x.round() + 8. * y.round() + z.round()
+                } else {
+                    56. * x + 8. * y + z
+                };
+                assert!(
+                    (v - value as f32).abs() < 2e-5,
+                    "{i} {method:?} {x} {y} {z} {v} != {value}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn rank_one_diffusion_against_direct_svd() {
+    use nalgebra::DMatrix;
+    let mut state = 9u64;
+    let mut noise = || {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        (state >> 32) as f64 / 4294967296.
+    };
+    let clean = DMatrix::from_fn(125, 12, |i, t| {
+        (70. + (i % 5) as f64 * 5.) * (1. - t as f64 / 22.)
+    });
+    let noisy = clean.map(|v| (v + 2. * ((0..12).map(|_| noise()).sum::<f64>() - 6.)) as f32);
+    let input = Series::new([5, 5, 5, 12], noisy.as_slice().to_vec()).unwrap();
+    let result = p::denoise(&input, 5).unwrap();
+    let samples = noisy.map(f64::from);
+    let means = samples.row_mean();
+    let centered = DMatrix::from_fn(125, 12, |i, t| samples[(i, t)] - means[t]);
+    let svd = centered.svd(true, true);
+    let signal = svd.u.unwrap().column(0) * svd.singular_values[0] * svd.v_t.unwrap().row(0);
+    let sigma = (svd
+        .singular_values
+        .iter()
+        .skip(1)
+        .map(|s| s * s)
+        .sum::<f64>()
+        / (11. * 124.))
+        .sqrt();
+    assert!(
+        result
+            .noise
+            .voxels()
+            .iter()
+            .all(|&v| (f64::from(v) - sigma).abs() < 1e-5)
+    );
+    let output = DMatrix::from_column_slice(125, 12, result.series.voxels()).map(f64::from);
+    for (i, v) in output.iter().enumerate() {
+        assert!((v - means[i / 125] - signal[i]).abs() < 1e-5);
+    }
+    assert!((&output - &clean).norm() < (&samples - &clean).norm() / 2.);
 }

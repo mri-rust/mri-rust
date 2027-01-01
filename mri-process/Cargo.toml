@@ -15,4 +15,5 @@ workspace = true
 [dependencies]
 mri-core = { version = "0.2.0-dev.1", path = "../mri-core" }
 nalgebra = { version = "0.33", default-features = false, features = ["std"] }
-bytemuck = "1"
+itk = { version = "0.1.0", path = "../../../itk-rust/itk-rust/itk", default-features = false }
+rustfft = { version = "6.4", default-features = false }

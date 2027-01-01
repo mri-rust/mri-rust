@@ -2,44 +2,28 @@
 
 ## Pure Rust migration
 
-The [pure Rust requirement](spec/index.md#pure-rust-requirement) applies
-to new work immediately. The current development branch still has the
-following gaps, in recommended order of work.
+Follow the [pure Rust requirement](spec/index.md#pure-rust-requirement).
+The UI exception covers the viewer and documentation site.
 
-1. [ ] **Capture reference tests in Rust** (medium). Port the cases in
-   `bin/test-nibabel`, `bin/test-processing` and `bin/test-advanced` to
-   Cargo integration tests. Preserve small independent fixtures, expected
-   values, provenance and tolerances. Check NIfTI scaling and orientation,
-   masked statistics, smoothing, masks, resampling, timing and denoising.
-   Avoid generating expected values with the implementation under test.
-2. [ ] **Replace the N4 estimator in `mri-process`** (medium for integration,
-   large for a new implementation). Only `bias-correct` launches Python.
-   Keep Rust's input checks, mask selection, geometry and `correct_bias`.
-   Expose `n4_field(image: &Volume, mask: Option<&Volume>)` returning
-   `Result<Volume, ProcessError>`. Preserve `--mask` and `--field-only`.
-   - Use the [itk workspace](https://github.com/itk-rust/itk-rust) and implement [N4](https://pmc.ncbi.nlm.nih.gov/articles/PMC3071855/)
-     in Rust using masked log intensities, histogram sharpening, multilevel
-     cubic B-spline fitting of residuals, convergence checks and full-grid
-     gain evaluation. Test anisotropic spacing and bound working memory.
-   - On the existing 40³ biased phantom, require foreground coefficient
-     of variation to fall by more than half and background to stay zero.
-     On the two-region fixture require a corrected ratio within 0.08 of
-     1.6. Compare known gains up to global scale and check that division
-     by the exported field reproduces the corrected image.
-   - Remove `n4.py`, subprocess I/O, the direct `bytemuck` dependency used
-     for buffer transfer, `--python`, interpreter errors and setup instructions.
-3. [x] **Move distribution tooling to a Rust `xtask`** (medium). Replace
-   `bin/package`, `bin/test-packages`, Python setup and JSON validation in
-   `.github/workflows/packages.yml`. Test archive contents, executable bits,
-   checksums, manifest URLs and native package metadata on release targets.
-   Move shell logic in `bin/ci`, `bin/apt-repo`, `bin/test-apt` and
-   `bin/publish-pages` into Rust. Keep platform commands and CI entry
-   points limited to invoking the toolchain and distribution services.
-4. [ ] **Verify across platforms** (small initial audit, ongoing). Review
-   `cargo tree --locked --workspace --all-features --target all -e features`,
-   including build dependencies. Check build scripts and linked libraries
-   separately. Run CLI smoke tests including N4, integration tests and
-   packaging on Linux, macOS and Windows without Python or C/C++ backends.
+- [x] **N4 in Rust.** Use the [itk workspace](https://github.com/itk-rust/itk-rust)
+  with default features disabled for image storage and physical geometry.
+  The current toolkit does not provide N4. Implement histogram sharpening,
+  residual cubic B-spline fitting and multilevel convergence in `mri-process`.
+  Keep the original mask validation, geometry and full-grid field export.
+  The interpreter adapter and its CLI option have been removed.
+- [x] **Rust tests.** Use synthetic inputs, hand-built headers, analytic
+  ramps, known gains and direct SVD. The N4 CLI test clears PATH and
+  checks uniformity, relative gain, field export and two-region contrast.
+- [x] **Rust packaging.** Build archives, render manifests and validate
+  release contents with `cargo xtask`. Use the platform package tools
+  for Debian and Chocolatey. See [packaging](packaging/README.md).
+- [x] **Tooling.** Run CI, APT and site publishing from the Rust task runner.
+- [ ] **Release dependency.** Switch the sibling `itk` path to its published
+  version before publishing the next MRI release.
+- [ ] **Cross-platform checks.** Review the resolved feature tree, build
+  scripts and linked libraries when dependencies change. Exercise all
+  release platforms before tagging. Preserve independent reference data
+  for future regression tests without requiring external interpreters.
 
 ## MRI processing assessment, 2026-12-31
 
@@ -51,7 +35,7 @@ another, as illustrated by this [comparison across MRI protocols](https://pmc.nc
 
 ### Implemented on main after 0.1.0
 
-Use `cargo xtask ci` for Rust tests and `uv run --with nibabel --with scipy python bin/test-processing` for the independent comparisons.
+Use `cargo xtask ci` for Rust tests. The comparisons below document the earlier independent validation.
 
 - [x] **Region statistics.** A large background can dominate an average.
   Add voxel count, range, mean and population standard deviation for the
@@ -79,20 +63,20 @@ Use `cargo xtask ci` for Rust tests and `uv run --with nibabel --with scipy pyth
 
 ### Follow-up experiments completed on main, 2027-01-01
 
-Reproduce these synthetic checks with `bin/test-advanced` using the
-[development instructions](README.md#development). Numbers below are
-fixture results, with no clinical performance claims.
+These are historical results from independent tools on synthetic fixtures.
+The current [Rust tests](README.md#development) use analytic expectations
+and known phantoms. No clinical performance is implied.
 
 - [x] **N4 bias correction.** Added a known gain field to `mri-fake` and
-  integrated [SimpleITK N4](https://simpleitk.readthedocs.io/en/master/link_N4BiasFieldCorrection_docs.html).
-  Compare a direct ITK file-based fit to the CLI adapter. On the uniform
-  ellipsoid the coefficient of variation fell from 0.15226 to 0.00301.
-  A second two-region fixture recovered 1.5979 for a target ratio of 1.6.
+  initially evaluated [SimpleITK N4](https://simpleitk.readthedocs.io/en/master/link_N4BiasFieldCorrection_docs.html).
+  On the uniform ellipsoid the coefficient of variation fell from 0.15226
+  to 0.00301. The Rust estimator reached 0.00299 and recovered a contrast
+  of 1.5979 for a target of 1.6 on the two-region fixture.
 - [x] **Mask cleanup and boundary evaluation.** Size filtering, largest
   component selection and physical closing are opt-in. The known cube
   with an island and hole matched the expected mask voxel for voxel.
   Symmetric boundary Hausdorff distance fell from 4.899 mm to zero.
-  The distance measurement lives in the validation script.
+  The Rust test checks the complete voxel mask.
 - [x] **Resampling.** World-coordinate nearest and trilinear interpolation
   matched [NiBabel](https://nipy.org/nibabel/reference/nibabel.processing.html)
   on flipped and permuted axes, unequal spacing and partial coverage.

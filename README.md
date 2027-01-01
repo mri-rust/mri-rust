@@ -18,9 +18,9 @@ See [INSTALL.md](INSTALL.md) for Cargo, Homebrew, Chocolatey, Scoop, and APT.
 
 ## Processing on the development branch
 
-The following commands are new since crates.io 0.1.0. Build from this
-checkout with `cargo build --release --locked -p mri`. In a new working
-directory, run that binary or install the [GitHub build](INSTALL.md#directly-from-github).
+The following commands are new since crates.io 0.1.0. This branch uses
+the [sibling itk checkout](INSTALL.md#from-the-checkout) for N4. Build with
+`cargo build --release --locked -p mri` and use the resulting binary.
 The example compares two thresholds on the same synthetic image.
 
 ```sh
@@ -45,8 +45,7 @@ and avoid smoothing masks. See the [processing assessment](tasks.md) and
 
 ### Correct a known bias field and clean a mask
 
-Only `bias-correct` needs [a local Python environment](INSTALL.md#optional-n4-backend)
-with NumPy and SimpleITK. Give it a mask of positive foreground intensities
+`bias-correct` fits a multilevel N4 field in Rust. Use a mask of positive foreground intensities
 when background noise is present. Fitting uses the selected region. The
 estimated gain is divided out across the whole image.
 
@@ -136,9 +135,8 @@ tools do not anonymize images and have no clinical validation.
 ## Development
 
 - `cargo xtask ci` runs formatting, Clippy, unit, integration, and documentation tests and checks each feature separately.
-- `uv run --with nibabel python bin/test-nibabel` checks scaling and orientation with an independent reader.
-- `uv run --with nibabel --with scipy python bin/test-processing` checks processing on synthetic images.
-- `uv run --python 3.13 --with nibabel --with scipy --with SimpleITK python bin/test-advanced` checks N4, masks, resampling, frame timing and MP-PCA.
+- `cargo test -p mri-cli --test n4 -- --nocapture` reports the synthetic uniformity and contrast checks.
+- `cargo test -p mri-process --test advanced` checks masks, spatial resampling, N4 inputs and MP-PCA against analytic fixtures and direct SVD.
 - `cargo doc --workspace --no-deps` builds the API reference.
 - `make site` checks and builds the [SvelteKit and Lily documentation](mri-rust.github.io/).
 - [Packaging](packaging/README.md) describes builds, release artifacts and signing.

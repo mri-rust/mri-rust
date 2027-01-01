@@ -44,16 +44,13 @@ impl Gradients {
 
 #[derive(Subcommand)]
 pub(super) enum Advanced {
-    /// Correct multiplicative bias using local SimpleITK N4 (requires NumPy and SimpleITK)
+    /// Correct multiplicative bias with a multilevel N4 fit
     BiasCorrect {
         input: PathBuf,
         output: PathBuf,
         /// Positive-valued fitting region in a binary mask (default: all positive samples)
         #[arg(long)]
         mask: Option<PathBuf>,
-        /// Interpreter in the environment containing SimpleITK and NumPy
-        #[arg(long, default_value = "python3")]
-        python: PathBuf,
         /// Save the multiplicative field instead of the corrected volume
         #[arg(long)]
         field_only: bool,
@@ -121,12 +118,11 @@ impl Advanced {
                 input,
                 output,
                 mask,
-                python,
                 field_only,
             } => {
                 let image = read(input)?;
                 let mask = mask.map(read).transpose()?;
-                let field = process::n4_field(&image, mask.as_ref(), &python)?;
+                let field = process::n4_field(&image, mask.as_ref())?;
                 if field_only {
                     write(output, &field)
                 } else {
