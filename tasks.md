@@ -124,11 +124,10 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
   `mri fake --landmark` sets a single marker on a permuted, anisotropic grid.
   Tests check world position after conversion and thresholding and compare
   all other intensities against the original seeded generator.
-- [ ] **Slice and montage export** (optional `mri-render`, `mri-cli`, medium).
-  Use the spatial tests above to define `mri snapshot` for a slice or
-  evenly spaced grid of slices. Respect physical aspect ratio and allow
-  explicit display limits. Verify pixel locations, dimensions, and grayscale
-  values on asymmetric fixtures. Keep image codecs out of core-only builds.
+- [x] **Slice and montage export** (`mri-render`, `mri-cli`).
+  `mri snapshot` supports anatomical and native views, physical aspect
+  ratio, 4D frame selection and shared intensity limits. Tests decode
+  PNGs and check landmark pixels. Core-only builds exclude PNG.
 
 ### Next — compare images and masks
 
@@ -136,10 +135,10 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
   Expand the existing synthetic preview to axial, coronal, and sagittal
   views sharing one voxel selection. Show voxel indices, coordinates, and
   intensity. Test keyboard navigation, zoom, edge slices, and small screens.
-- [ ] **Mask alignment** (`mri-process` and `mri-render`, medium).
-  Start with a translucent same-grid mask and reject geometry mismatches.
-  Use the implemented nearest-neighbour resampling for discrete labels. Check a translated landmark,
-  out-of-bounds samples, and preservation of the input label set.
+- [x] **Mask alignment** (`mri-process`, `mri-render`, `mri-cli`).
+  `snapshot --mask` rejects mismatched grids and nonbinary masks.
+  Tests explicitly resample a translated mask with nearest neighbours
+  and verify the label set, outside padding and overlay pixels.
 - [ ] **Batch quality checks** (`mri-cli`, medium).
   Generate deterministic JSON Lines summaries and optional contact sheets
   for several inputs. Keep a fixed world location when comparing volumes.

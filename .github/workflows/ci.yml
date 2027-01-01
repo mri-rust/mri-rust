@@ -22,6 +22,7 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
       - run: cargo check --locked -p mri --no-default-features
+      - run: cargo check --locked -p mri --no-default-features --features render
       - run: cargo run --locked -p mri -- fake --help
       - run: cargo run --locked -p mri-fake --example preview
       - run: git diff --exit-code -- mri-rust.github.io/static/phantom.u8

@@ -1,11 +1,11 @@
 # mri
 
-MRI volume tools with optional NIfTI, processing, synthetic data and CLI features.
+MRI volume tools with optional NIfTI, processing, rendering, synthetic data and CLI features.
 
-The default build includes `nifti`, `process`, `fake`, and `cli`. Disable
+The default build includes `nifti`, `process`, `render`, `fake`, and `cli`. Disable
 defaults for the core volume type alone. Enable individual features for
-library use. The CLI implementation also pulls in the processing, phantom,
-and NIfTI libraries.
+library use. Both `render` and `cli` include the PNG encoder. The renderer
+uses the processing crate for geometry, mask checks and intensity limits.
 
 ```rust
 fn main() -> mri::nifti::Result<()> {

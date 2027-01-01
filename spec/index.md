@@ -179,6 +179,46 @@ coverage and remaining work.
   marker to the right of the origin. This option excludes `--frames` and
   `--biased`.
 
+## PNG snapshots
+
+`mri snapshot INPUT OUTPUT.png` accepts a scalar 3D volume or a 4D
+series with one zero-based `--frame`. Frame extraction skips preceding
+frames and leaves the rest of the series unchecked. The default view
+is the middle axial slice. The output is an 8-bit PNG with no NIfTI
+header, filename or text metadata. Pixels can still identify individuals.
+Write to a temporary file and refuse to replace an existing output.
+
+| Plane | Screen right | Screen top | Slice axis |
+| --- | --- | --- | --- |
+| axial | right | anterior | superior/inferior |
+| coronal | right | superior | anterior/posterior |
+| sagittal | anterior | superior | right/left |
+| i | increasing j | decreasing k | i |
+| j | increasing i | decreasing k | j |
+| k | increasing i | decreasing j | k |
+
+- Anatomical planes follow the selected transform, including permutations
+  and reflections. Require every axis to be within 0.01° of a cardinal
+  direction. Native planes follow storage order and support oblique or
+  unoriented images. All views use the same spacing and shear checks as
+  smoothing. Use the smaller in-plane spacing as the pixel pitch, round
+  each scaled extent to the nearest pixel and sample voxel centres by
+  nearest neighbour. Limit each side to 16,384 pixels and the uncompressed
+  output raster to 64 MiB.
+- `--slice INDEX` selects a zero-based source index. The default is
+  floor(depth / 2). Alternatively, `--grid COLUMNS ROWS` requests N tiles
+  where 1 ≤ N ≤ depth. Tile t uses floor((t + 0.5) × depth / N). Fill
+  rows left to right in increasing source index order, including when
+  the slice axis runs opposite to the positive world axis.
+- `--window LOW HIGH` maps finite increasing limits to black and white.
+  Clip values outside the range and round to the nearest grayscale byte.
+  The default uses the entire selected volume's minimum and maximum for
+  all tiles. Constant volumes default to black. Reject nonfinite samples.
+- `--mask FILE` uses a 3D binary mask with exactly matching shape and
+  geometry. Produce RGB with 50% orange (255, 128, 0) blended over
+  foreground pixels, rounding halves up. Leave other pixels grayscale.
+  Resample labels explicitly with nearest neighbours when needed.
+
 ## Spatial sampling
 
 Choose the sform for a positive code, otherwise a positive-code qform,

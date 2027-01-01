@@ -44,6 +44,20 @@ voxel centres. Supply either a zero-based voxel position or a world point
 in millimetres. Neither is rounded or clipped to the image bounds.
 See the [coordinate conventions](../spec/index.md#coordinate-inspection).
 
+## PNG snapshots on main
+
+```sh
+mri snapshot data.nii slice.png --plane sagittal --slice 12
+mri snapshot data.nii overlay.png --mask mask.nii.gz --grid 4 2 --window 0 100
+mri snapshot series.nii.gz first.png --frame 0 --plane k
+```
+
+The default is the middle axial slice. Use `--plane i`, `j` or `k` for
+native slices of oblique images. A binary mask must match the source
+geometry and shape. If the images are already aligned in world space,
+use `mri resample mask.nii aligned.nii --reference data.nii --method nearest`
+to sample a mask on the image grid. See the [display conventions](../spec/index.md#png-snapshots).
+
 ## Processing on main
 
 ```sh

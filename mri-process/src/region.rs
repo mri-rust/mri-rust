@@ -13,7 +13,7 @@ pub struct RegionStats {
 }
 
 /// A binary mask selects voxels equal to one. Never silently resample a mask.
-pub(crate) fn check_mask(image: &Volume, mask: &Volume) -> Result<(), ProcessError> {
+pub fn check_mask(image: &Volume, mask: &Volume) -> Result<(), ProcessError> {
     if image.shape() != mask.shape() || image.geometry != mask.geometry {
         return Err(ProcessError::GridMismatch);
     }

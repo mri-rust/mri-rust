@@ -90,8 +90,10 @@ pub use spatial::{SpatialForm, SpatialInfo, spatial_info, voxel_to_world, world_
 mod region;
 mod smooth;
 
-pub use region::{Fit, Normalization, Overlap, RegionStats, normalize_with, overlap, region_stats};
-pub use smooth::smooth;
+pub use region::{
+    Fit, Normalization, Overlap, RegionStats, check_mask, normalize_with, overlap, region_stats,
+};
+pub use smooth::{smooth, spacing_mm};
 
 /// Errors for operations with region, grid or physical scale constraints.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

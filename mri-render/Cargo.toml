@@ -1,0 +1,18 @@
+[package]
+name = "mri-render"
+description = "Render MRI slices, montages and binary mask overlays as PNG images"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["mri", "nifti", "neuroimaging", "png"]
+
+[lints]
+workspace = true
+
+[dependencies]
+mri-core = { version = "0.3.0-dev.1", path = "../mri-core" }
+mri-process = { version = "0.3.0-dev.1", path = "../mri-process" }
+png = "0.18"

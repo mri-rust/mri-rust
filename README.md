@@ -32,7 +32,7 @@ mri series-info series.nii.gz --voxel 8 9 10 --json
 Header inspection reads 348 decoded bytes. It skips voxel statistics,
 extensions and integrity checks on the remaining data. To check all
 samples, run `mri info` on a 3D volume or `mri series-info` on a 4D series.
-Use `--json` with `info`, `stats`, `overlap` or `series-info`. See the
+Use `--json` with `info`, `coords`, `stats`, `overlap` or `series-info`. See the
 [report fields](spec/index.md#inspection-and-json-reports).
 
 ### Check a landmark in world coordinates
@@ -48,6 +48,25 @@ The marker is at voxel `[4, 2, 3]`, four millimetres to the right of the
 origin. The threshold leaves exactly that voxel in the mask. Run
 `mri coords FILE` without a point to inspect the selected transform,
 axis directions, spacing, and tilt using just the 3D or 4D header.
+
+### Export a slice or montage
+
+The [development build](INSTALL.md#directly-from-github) can write a PNG
+from a 3D image or a selected 4D frame. This example highlights the
+synthetic voxels with intensity 92 or greater.
+
+```sh
+mri fake --seed 42 -o phantom.nii.gz
+mri threshold phantom.nii.gz bright-mask.nii --cutoff 92
+mri snapshot phantom.nii.gz coronal.png --plane coronal --slice 64
+mri snapshot phantom.nii.gz montage.png --grid 4 2 --window 0 100 --mask bright-mask.nii
+```
+
+![Eight axial slices of a synthetic phantom with an orange mask](spec/snapshot.png)
+
+The default view is axial with right on screen right. For oblique images,
+use a native plane such as `--plane k`. For a series, add `--frame 0` to
+select the first frame. See the [display conventions](spec/index.md#png-snapshots).
 
 ### Compare regions
 
@@ -133,10 +152,11 @@ and [our algorithm and limits](spec/index.md#diffusion-series).
 | [mri-core](mri-core/) | always available | Volumes, 4D series, geometry and checked indexing |
 | [mri-nifti](mri-nifti/) | `nifti` | Read and write .nii and .nii.gz |
 | [mri-process](mri-process/) | `process` | Intensity processing, mask operations, N4 integration, resampling and MP-PCA |
+| [mri-render](mri-render/) | `render` | Slice and montage rendering, mask overlays and PNG export |
 | [mri-fake](mri-fake/) | `fake` | Geometric phantom with seeded noise |
 | [mri-cli](mri-cli/) | `cli` | Argument parsing and command implementations |
 
-The wrapper enables all four features by default for `cargo install mri`.
+The development wrapper enables all five features by default.
 Library users can disable defaults and enable only the features they need.
 
 ```toml
@@ -157,7 +177,7 @@ fn main() -> mri::nifti::Result<()> {
 
 The crates.io 0.1.0 release supports single-file 3D scalar NIfTI-1 images.
 The development branch also supports 4D series. The in-memory limit is
-134,217,728 samples for the complete image. Output is float32 with spatial
+134,217,728 samples for the complete image. NIfTI output is float32 with spatial
 calibration and, for 4D output, frame timing. Free text and extensions are
 discarded. DICOM and raw scanner data are outside the current scope. See the [format and processing specification](spec/index.md).
 

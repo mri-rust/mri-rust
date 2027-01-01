@@ -1,6 +1,6 @@
 [package]
 name = "mri"
-description = "MRI volume tools with optional NIfTI, processing, synthetic data and CLI features"
+description = "MRI volume tools with optional NIfTI, processing, rendering, synthetic data and CLI features"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -19,9 +19,10 @@ required-features = ["cli"]
 doc = false
 
 [features]
-default = ["nifti", "process", "fake", "cli"]
+default = ["nifti", "process", "render", "fake", "cli"]
 nifti = ["dep:mri-nifti"]
 process = ["dep:mri-process"]
+render = ["dep:mri-render"]
 fake = ["dep:mri-fake"]
 cli = ["dep:mri-cli"]
 
@@ -30,4 +31,5 @@ mri-core = { version = "0.3.0-dev.1", path = "../mri-core" }
 mri-fake = { version = "0.3.0-dev.1", path = "../mri-fake", optional = true }
 mri-nifti = { version = "0.3.0-dev.1", path = "../mri-nifti", optional = true }
 mri-process = { version = "0.3.0-dev.1", path = "../mri-process", optional = true }
+mri-render = { version = "0.3.0-dev.1", path = "../mri-render", optional = true }
 mri-cli = { version = "0.3.0-dev.1", path = "../mri-cli", optional = true }

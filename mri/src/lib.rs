@@ -1,4 +1,4 @@
-//! MRI volume tools with optional NIfTI, processing, synthetic data and CLI features.
+//! MRI volume tools with optional NIfTI, processing, rendering, synthetic data and CLI features.
 //!
 //! For a smaller library build, disable defaults and enable just the features you use.
 //! ```
@@ -18,3 +18,5 @@ pub use mri_fake as fake;
 pub use mri_nifti as nifti;
 #[cfg(feature = "process")]
 pub use mri_process as process;
+#[cfg(feature = "render")]
+pub use mri_render as render;
