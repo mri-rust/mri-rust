@@ -465,8 +465,10 @@ version = "0.3.0-dev.1"
 dependencies = [
  "mri-core",
  "mri-fake",
+ "mri-nifti",
  "mri-process",
  "png",
+ "serde_json",
 ]
 
 [[package]]

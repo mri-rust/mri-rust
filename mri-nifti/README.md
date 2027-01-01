@@ -16,3 +16,8 @@ geometry and optional timing of a 3D or 4D input. This checks the 348-byte
 header only. It does not read extensions or validate the voxel payload.
 Use `read_with_header(path)` to get both the original header metadata and
 the scaled 3D volume in a single pass.
+
+Use `read_stream(source, max_voxels)` with any Rust reader for a complete
+3D volume. It detects gzip from the first two bytes, checks the sample
+limit before decoding voxels and rejects truncated or trailing data.
+The caller can apply a separate byte limit to the input.

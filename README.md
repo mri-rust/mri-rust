@@ -5,6 +5,13 @@ Read, write, and process magnetic resonance images in Rust. Explore the
 coronal, and sagittal views. Select a voxel to see its original intensity
 and the CLI commands for exporting the same slices.
 
+Choose **Open local file** in the [viewer](https://mri-rust.github.io/#viewer)
+to inspect an axis-aligned 3D NIfTI-1 file on your device. The Rust
+WebAssembly reader accepts `.nii` and `.nii.gz` up to 64 MiB and 8,388,608
+voxels with at most 1,024 per axis. It requires a valid spatial transform
+and known units. [Local preview limits](spec/index.md#local-browser-preview)
+are separate from the CLI limits.
+
 ```sh
 cargo install mri
 mri fake --help
@@ -194,6 +201,7 @@ tools do not anonymize images and have no clinical validation.
 - `cargo test -p mri-process --test advanced` checks masks, spatial resampling, N4 inputs and MP-PCA against analytic fixtures and direct SVD.
 - `cargo doc --workspace --no-deps` builds the API reference.
 - `make site` checks and builds the [SvelteKit and Lily documentation](mri-rust.github.io/).
+- `cargo xtask viewer` rebuilds the browser decoder after `rustup target add wasm32-wasip1`.
 - [Packaging](packaging/README.md) describes builds, release artifacts and signing.
 
 Licensed under the [MIT License](LICENSE.md).

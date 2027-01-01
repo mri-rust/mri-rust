@@ -26,3 +26,8 @@ jobs:
       - run: cargo run --locked -p mri -- fake --help
       - run: cargo run --locked -p mri-render --example preview
       - run: git diff --exit-code -- mri-rust.github.io/static/phantom.bin
+      - name: Build the Rust browser decoder
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add wasm32-wasip1
+          cargo xtask viewer

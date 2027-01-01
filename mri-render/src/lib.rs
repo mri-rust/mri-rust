@@ -97,14 +97,17 @@ impl Raster {
     }
 }
 
-struct View {
-    // Source axes corresponding to right, down and through the stack.
-    axes: [usize; 3],
-    flip: [bool; 2],
+/// Mapping from a screen plane to stored voxel indices.
+pub struct View {
+    /// Source axes corresponding to right, down and through the stack.
+    pub axes: [usize; 3],
+    /// Whether rightward and downward steps decrease the source index.
+    pub flip: [bool; 2],
 }
 
 impl Plane {
-    fn view(self, image: &Volume) -> Result<View> {
+    /// Resolve the same orientation and axis convention used by snapshots.
+    pub fn view(self, image: &Volume) -> Result<View> {
         let native = |axes| {
             Ok(View {
                 axes,

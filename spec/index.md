@@ -241,6 +241,31 @@ Write to a temporary file and refuse to replace an existing output.
   plane. Sliders support Home and End. Keep coordinates in bounds at
   every zoom level. Reset returns to voxel (64, 64, 20), 1× and grayscale.
 
+## Local browser preview
+
+- The site downloads the Rust WebAssembly module before enabling the
+  file chooser. After selection, clear the chooser and pass bytes alone to
+  a disposable worker. The module has in-memory standard input and output,
+  an empty environment and no network or filesystem access. Never send
+  the filename, voxels or selected coordinates to a server, persistent
+  browser storage, URL, logs or CLI examples. Local preview is for research
+  and has no clinical validation.
+- Accept one scalar 3D NIfTI-1 file, optionally gzip compressed, up to
+  64 MiB, 8,388,608 samples and 1,024 per axis. `mri_nifti::read_stream`
+  checks the sample limit before decoding and reads through the gzip
+  checksum. The module has a 256 MiB linear memory limit. Nonfinite
+  intensities are rejected. The browser receives grayscale and binary mask
+  bytes plus the scaled float32 intensity for each voxel. Normalize over
+  the full volume and threshold at 0.5, as in the quick start.
+- Use the snapshot rules for spacing, shear and anatomical orientation.
+  Resolve all three source axes and signs in Rust. Precompute a world
+  coordinate table for each axis. Reject an image if neglecting off-axis
+  terms would change any world component by more than 0.001 mm anywhere
+  in the volume. Display RAS coordinates to three decimal places at most.
+- Closing a file or leaving the page drops the local selection and returns
+  to the synthetic phantom. Closing releases the viewer's references to
+  the data. Browser memory reclamation is outside the viewer's control.
+
 ## Spatial sampling
 
 Choose the sform for a positive code, otherwise a positive-code qform,

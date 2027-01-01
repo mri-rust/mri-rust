@@ -143,7 +143,40 @@ fn parse_header(input: &mut impl Read) -> Result<(NiftiHeader, Header)> {
 }
 
 fn decode(path: &Path, rank: u16, frame: Option<usize>) -> Result<(Header, Vec<f32>)> {
-    let mut input = BufReader::new(open(path)?);
+    decode_stream(
+        BufReader::new(open(path)?),
+        rank,
+        frame,
+        mri_core::MAX_VOXELS,
+    )
+}
+
+/// Read one complete 3-D NIfTI image from a stream. Detect gzip by its
+/// signature and enforce the caller's sample limit before reading voxels.
+/// The workspace limits on shape, extension length and sample count still apply.
+pub fn read_stream(mut source: impl Read, max_voxels: usize) -> Result<Volume> {
+    let mut signature = [0; 2];
+    source.read_exact(&mut signature)?;
+    let stream = signature.as_slice().chain(source);
+    let (header, values) = if signature == [0x1f, 0x8b] {
+        let mut input = flate2::bufread::GzDecoder::new(BufReader::new(stream));
+        let image = decode_stream(&mut input, 3, None, max_voxels)?;
+        if input.into_inner().read(&mut [0])? != 0 {
+            return Err("unexpected data after NIfTI gzip member".into());
+        }
+        image
+    } else {
+        decode_stream(BufReader::new(stream), 3, None, max_voxels)?
+    };
+    volume(&header, values)
+}
+
+fn decode_stream(
+    mut input: impl Read,
+    rank: u16,
+    frame: Option<usize>,
+    max_voxels: usize,
+) -> Result<(Header, Vec<f32>)> {
     let (mut layout, header) = parse_header(&mut input)?;
     if layout.dim[0] != rank {
         return Err(format!("expected a {rank}-D image, found {}-D", layout.dim[0]).into());
@@ -152,6 +185,9 @@ fn decode(path: &Path, rank: u16, frame: Option<usize>) -> Result<(Header, Vec<f
         return Err("frame index out of range".into());
     }
     let n: usize = header.shape[..3].iter().product();
+    if n > max_voxels {
+        return Err("image exceeds the requested voxel limit".into());
+    }
     let skip = layout.vox_offset as u64 - 348
         + (frame.unwrap_or(0) * n * layout.data_type()?.size_of()) as u64;
     if io::copy(&mut input.by_ref().take(skip), &mut io::sink())? != skip {

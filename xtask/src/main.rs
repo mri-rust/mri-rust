@@ -296,6 +296,7 @@ fn main() -> Result {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.as_slice() {
         [cmd] if cmd=="ci"=>workspace::ci(),
+        [cmd] if cmd=="viewer"=>workspace::viewer(&target),
         [cmd] if cmd=="publish-pages"=>workspace::publish_pages(),
         [cmd] if cmd=="apt-repo"=>apt::repository(&target,&env::var("APT_DIR").unwrap_or_else(|_|"apt".into()),&env::var("GPG_KEY_ID")?,None),
         [cmd] if cmd=="test-apt"=>apt::test(&target),
@@ -303,6 +304,6 @@ fn main() -> Result {
         [cmd] if cmd == "manifests" => manifests(&out),
         [cmd] if cmd == "verify" => verify(&out),
         [cmd] if cmd == "winget" => winget(&target, &out),
-        _ => Err("usage: cargo xtask ci | package KEY | manifests | verify | winget | apt-repo | test-apt | publish-pages".into()),
+        _ => Err("usage: cargo xtask ci | viewer | package KEY | manifests | verify | winget | apt-repo | test-apt | publish-pages".into()),
     }
 }

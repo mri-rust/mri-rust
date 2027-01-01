@@ -189,3 +189,27 @@ fn compressed_scaled_input_retains_both_transforms_in_raw_float_output() {
         assert_eq!(chunk, (f32::from(v) * 1.5 - 7.).to_le_bytes());
     }
 }
+
+#[test]
+fn stream_detection_limits_and_truncated_gzip() {
+    let dir = tempfile::tempdir().unwrap();
+    let v = Volume::new([2, 2, 1], vec![1., 2., -4., 6.]).unwrap();
+    for name in ["sample.nii", "sample.nii.gz"] {
+        let path = dir.path().join(name);
+        write(&path, &v).unwrap();
+        let bytes = fs::read(&path).unwrap();
+        assert!(mri_nifti::read_stream(bytes.as_slice(), 4).unwrap() == v);
+        assert!(mri_nifti::read_stream(bytes.as_slice(), 3).is_err());
+        assert!(mri_nifti::read_stream(&bytes[..bytes.len() - 1], 4).is_err());
+        assert!(mri_nifti::read_stream([bytes.as_slice(), &[0]].concat().as_slice(), 4).is_err());
+    }
+    let mut header = fs::read(dir.path().join("sample.nii")).unwrap();
+    header.truncate(348);
+    assert!(
+        mri_nifti::read_stream(header.as_slice(), 3)
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("voxel limit")
+    );
+}

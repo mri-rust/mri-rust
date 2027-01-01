@@ -27,6 +27,29 @@ pub(super) fn ci() -> Result {
     cargo(&["run", "-p", "mri", "--locked", "--", "fake", "--help"])
 }
 
+/// Regenerate the in-memory viewer decoder with a 256 MiB linear memory limit.
+pub(super) fn viewer(target: &std::path::Path) -> Result {
+    run(Command::new("cargo").args([
+        "rustc",
+        "--release",
+        "--locked",
+        "-p",
+        "mri-render",
+        "--example",
+        "local",
+        "--target",
+        "wasm32-wasip1",
+        "--",
+        "-C",
+        "link-arg=--max-memory=268435456",
+        "-C",
+        "strip=symbols",
+    ]))?;
+    let wasm = std::fs::read(target.join("wasm32-wasip1/release/examples/local.wasm"))?;
+    std::fs::write("mri-rust.github.io/static/local.wasm", wasm)?;
+    Ok(())
+}
+
 fn git(args: &[&str]) -> Result<String> {
     let out = Command::new("git").args(args).output()?;
     if !out.status.success() {

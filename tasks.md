@@ -166,9 +166,13 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
   and unsupported encodings. Use synthetic fixtures and test that identifiers
   never reach diagnostics. Evaluate NIfTI-2, MGH/MGZ, NRRD, and MRtrix
   separately based on actual interoperability needs.
-- [ ] **Local browser inspection**. Evaluate bounded in-browser decoding
-  after the synthetic viewer has spatial tests. Verify that loading a local
-  fixture causes no uploads, persistent storage, or filename in the URL.
+- [x] **Local browser inspection**. Rust WebAssembly decodes bounded 3D
+  NIfTI files in a worker. Offline browser tests verify a permuted,
+  reflected landmark, coordinate readout, no network requests or saved
+  browser state, and no filename in the URL or page.
+- [ ] **Oblique browser views**. Define native-plane labels and full
+  per-point affine readouts for tilted grids. Include sheared and
+  missing-transform cases before expanding the anatomical viewer.
 
 ### Defer
 
