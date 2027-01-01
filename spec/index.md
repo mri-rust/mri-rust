@@ -257,11 +257,19 @@ Write to a temporary file and refuse to replace an existing output.
   intensities are rejected. The browser receives grayscale and binary mask
   bytes plus the scaled float32 intensity for each voxel. Normalize over
   the full volume and threshold at 0.5, as in the quick start.
-- Use the snapshot rules for spacing, shear and anatomical orientation.
-  Resolve all three source axes and signs in Rust. Precompute a world
-  coordinate table for each axis. Reject an image if neglecting off-axis
-  terms would change any world component by more than 0.001 mm anywhere
-  in the volume. Display RAS coordinates to three decimal places at most.
+- Use snapshot spacing and orientation rules. Reject sheared grids, unknown
+  units and missing or invalid transforms. For tilt over 0.01° on any axis,
+  show native K (i across, j down), J (i across, k down) and I (j across,
+  k down) slices with increasing indices. Preserve the sampled grid.
+  For smaller tilts retain anatomical labels and signs. Rust applies all
+  terms of the active affine to the selected voxel centre in both modes.
+  Display RAS coordinates in millimetres to three decimal places at most.
+- Local grayscale uses the snapshot window. Auto maps the finite full
+  range to black through white, with constant images shown in black.
+  Apply accepts two finite float32 levels with Black below White. Rust
+  recomputes grayscale from the scaled intensities in a disposable worker.
+  Keep the voxel readout and original mask independent of the window.
+  Viewer reset restores Auto and cancels pending contrast work.
 - Closing a file or leaving the page drops the local selection and returns
   to the synthetic phantom. Closing releases the viewer's references to
   the data. Browser memory reclamation is outside the viewer's control.

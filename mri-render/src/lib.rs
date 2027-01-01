@@ -57,6 +57,44 @@ pub struct Snapshot {
     pub window: Option<[f32; 2]>,
 }
 
+/// Linear mapping from scaled voxel intensities to black through white.
+#[derive(Clone, Copy, Debug)]
+pub struct IntensityWindow {
+    low: f64,
+    span: f64,
+}
+
+impl IntensityWindow {
+    /// Validate explicit black and white levels.
+    pub fn new(low: f32, high: f32) -> Result<Self> {
+        if !low.is_finite() || !high.is_finite() || low >= high {
+            return Err("window needs finite limits with LOW < HIGH".into());
+        }
+        Ok(Self {
+            low: low.into(),
+            span: f64::from(high) - f64::from(low),
+        })
+    }
+
+    /// Use the full range of a volume. Constant images display as black.
+    pub fn auto(range: mri_process::Stats) -> Self {
+        Self {
+            low: range.min.into(),
+            span: f64::from(range.max) - f64::from(range.min),
+        }
+    }
+
+    /// Map a finite intensity to the nearest display level, clipping at both ends.
+    pub fn gray(self, value: f32) -> u8 {
+        if self.span == 0. {
+            return 0;
+        }
+        ((f64::from(value) - self.low) * 255. / self.span)
+            .round()
+            .clamp(0., 255.) as u8
+    }
+}
+
 /// Eight-bit grayscale or interleaved RGB, stored left to right, top to bottom.
 pub struct Raster {
     size: [usize; 2],
@@ -106,6 +144,9 @@ pub struct View {
 }
 
 impl Plane {
+    /// Maximum tilt in degrees for applying anatomical plane labels.
+    pub const MAX_TILT_DEG: f64 = 0.01;
+
     /// Resolve the same orientation and axis convention used by snapshots.
     pub fn view(self, image: &Volume) -> Result<View> {
         let native = |axes| {
@@ -126,7 +167,11 @@ impl Plane {
         let info = spatial_info(&image.geometry, image.shape()).map_err(
             |_| "anatomical planes need a valid transform, use --plane i, j or k for native slices",
         )?;
-        if info.obliquity_deg.iter().any(|&angle| angle > 0.01) {
+        if info
+            .obliquity_deg
+            .iter()
+            .any(|&angle| angle > Self::MAX_TILT_DEG)
+        {
             return Err("oblique image, use --plane i, j or k for native slices".into());
         }
         let mut axes = [0; 3];
@@ -214,13 +259,10 @@ impl Snapshot {
             check_mask(image, m)?;
         }
         let range = stats(image)?;
-        let [low, high] = match self.window {
-            None => [range.min, range.max],
-            Some([a, b]) if a.is_finite() && b.is_finite() && a < b => [a, b],
-            Some(_) => return Err("window needs finite limits with LOW < HIGH".into()),
-        }
-        .map(f64::from);
-        let scale = if high == low { 0. } else { 255. / (high - low) };
+        let window = match self.window {
+            None => IntensityWindow::auto(range),
+            Some([a, b]) => IntensityWindow::new(a, b)?,
+        };
         let strides = [1, shape[0], shape[0] * shape[1]];
         let xs = samples(shape[x], tw, view.flip[0], strides[x]);
         let ys = samples(shape[y], th, view.flip[1], strides[y]);
@@ -232,8 +274,7 @@ impl Snapshot {
                 let line = &mut pixels[offset..offset + tw * channels];
                 for (pixel, &dx) in line.chunks_exact_mut(channels).zip(&xs) {
                     let index = slice * strides[z] + dy + dx;
-                    let value = f64::from(image.voxels()[index]);
-                    let gray = ((value - low) * scale).round().clamp(0., 255.) as u8;
+                    let gray = window.gray(image.voxels()[index]);
                     if mask.is_some_and(|m| m.voxels()[index] == 1.) {
                         for (component, tint) in pixel.iter_mut().zip([255, 128, 0]) {
                             *component = (u16::from(gray) + tint).div_ceil(2) as u8;

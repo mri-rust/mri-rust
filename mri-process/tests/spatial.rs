@@ -1,5 +1,7 @@
 use mri_core::Geometry;
-use mri_process::{ProcessError, SpatialForm, spatial_info, voxel_to_world, world_to_voxel};
+use mri_process::{
+    ProcessError, SpatialForm, spatial_info, voxel_affine_mm, voxel_to_world, world_to_voxel,
+};
 
 #[test]
 fn flipped_and_permuted_micrometres_have_known_physical_coordinates() {
@@ -19,6 +21,10 @@ fn flipped_and_permuted_micrometres_have_known_physical_coordinates() {
     assert_eq!(info.origin_mm, [10., -6., 9.]);
     assert_eq!(info.obliquity_deg, [0.; 3]);
     assert_eq!(info.max_corner_difference_mm, None);
+    assert_eq!(
+        voxel_affine_mm(&g).unwrap(),
+        [[0., -2., 0., 10.], [1.5, 0., 0., -6.], [0., 0., -3., 9.]]
+    );
     assert_eq!(voxel_to_world(&g, [1., 3., 5.]).unwrap(), [4., -4.5, -6.]);
     assert_eq!(world_to_voxel(&g, [6., -3., 0.]).unwrap(), [2., 2., 3.]);
 }
@@ -70,6 +76,9 @@ fn directions_distinguish_oblique_ambiguous_and_invalid_transforms() {
     };
     let info = spatial_info(&g, [1; 3]).unwrap();
     assert_eq!(info.source, SpatialForm::Qform);
+    let affine = voxel_affine_mm(&g).unwrap();
+    let point = affine.map(|[i, j, k, origin]| i * 4. + j * 2. + k * 3. + origin);
+    assert_eq!(point, voxel_to_world(&g, [4., 2., 3.]).unwrap());
     assert_eq!(info.orientation().as_deref(), Some("RAI"));
     for (value, expected) in info.obliquity_deg.into_iter().zip([30., 30., 0.]) {
         assert!((value - expected).abs() < 1e-5);
@@ -83,6 +92,7 @@ fn directions_distinguish_oblique_ambiguous_and_invalid_transforms() {
     g.affine[1] = g.affine[0];
     assert_eq!(spatial_info(&g, [2; 3]), Err(ProcessError::Transform));
     assert_eq!(voxel_to_world(&g, [0.; 3]), Err(ProcessError::Transform));
+    assert_eq!(voxel_affine_mm(&g), Err(ProcessError::Transform));
     g.sform_code = 0;
     g.units = 0;
     assert_eq!(spatial_info(&g, [2; 3]), Err(ProcessError::Units));

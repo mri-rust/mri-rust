@@ -1,5 +1,19 @@
 use mri_core::Volume;
-use mri_render::{Plane, Slices, Snapshot};
+use mri_render::{IntensityWindow, Plane, Slices, Snapshot};
+
+#[test]
+fn window_rounds_midpoints_and_clips_extremes() {
+    let window = IntensityWindow::new(0., 400.).unwrap();
+    assert_eq!(
+        [f32::MIN, 200., f32::MAX].map(|v| window.gray(v)),
+        [0, 128, 255]
+    );
+    let extremes = IntensityWindow::new(f32::MIN, f32::MAX).unwrap();
+    assert_eq!(extremes.gray(0.), 128);
+    for [a, b] in [[2., 1.], [1., 1.], [f32::NAN, 0.], [0., f32::INFINITY]] {
+        assert!(IntensityWindow::new(a, b).is_err());
+    }
+}
 
 #[test]
 fn axial_display_flips_rows_and_native_planes_follow_storage() {

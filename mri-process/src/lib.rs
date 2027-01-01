@@ -8,6 +8,18 @@ pub struct Stats {
     pub mean: f64,
 }
 
+impl Stats {
+    /// Scale a voxel from this volume to [0, 1]. Constant volumes map to zero.
+    pub fn normalized(self, value: f32) -> f32 {
+        let span = f64::from(self.max) - f64::from(self.min);
+        if span == 0. {
+            0.
+        } else {
+            ((f64::from(value) - f64::from(self.min)) / span) as f32
+        }
+    }
+}
+
 /// Reject nonfinite data before any in-place operation.
 pub fn stats(volume: &Volume) -> Result<Stats, Error> {
     let (mut min, mut max, mut sum) = (f32::INFINITY, f32::NEG_INFINITY, 0_f64);
@@ -28,14 +40,9 @@ pub fn stats(volume: &Volume) -> Result<Stats, Error> {
 
 /// Linearly scale to [0, 1]. Constant images become all zeros.
 pub fn normalize(volume: &mut Volume) -> Result<(), Error> {
-    let Stats { min, max, .. } = stats(volume)?;
-    let range = f64::from(max) - f64::from(min);
-    if range == 0. {
-        volume.voxels_mut().fill(0.);
-    } else {
-        for value in volume.voxels_mut() {
-            *value = ((f64::from(*value) - f64::from(min)) / range) as f32;
-        }
+    let range = stats(volume)?;
+    for value in volume.voxels_mut() {
+        *value = range.normalized(*value);
     }
     Ok(())
 }
@@ -86,7 +93,9 @@ pub use bias::{correct_bias, n4_field};
 mod resample;
 mod spatial;
 pub use resample::{Interpolation, resample};
-pub use spatial::{SpatialForm, SpatialInfo, spatial_info, voxel_to_world, world_to_voxel};
+pub use spatial::{
+    SpatialForm, SpatialInfo, spatial_info, voxel_affine_mm, voxel_to_world, world_to_voxel,
+};
 mod region;
 mod smooth;
 

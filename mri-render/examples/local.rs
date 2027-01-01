@@ -1,8 +1,8 @@
 //! In-memory NIfTI viewer bridge. Compile for wasm32-wasip1.
-//! Input is a single 3D file, without a path. Emit only display data.
+//! The host supplies a command byte separately from the selected file.
 use mri_core::Volume;
-use mri_process::{normalize, spacing_mm, spatial_info};
-use mri_render::Plane;
+use mri_process::{spacing_mm, spatial_info, stats, voxel_affine_mm};
+use mri_render::{IntensityWindow, Plane};
 use serde_json::json;
 use std::io::{self, Read, Write};
 
@@ -17,53 +17,108 @@ fn preview(image: Volume) -> Result<Vec<u8>> {
     }
     let spacing = spacing_mm(&image.geometry)?;
     let info = spatial_info(&image.geometry, shape)?;
-    let axial = Plane::Axial.view(&image)?;
-    let axes = axial.axes;
-    let reverse = [
-        axial.flip[0],
-        !axial.flip[1],
-        info.directions[axes[2]][2] < 0.,
-    ];
-    // Only use separable coordinate tables when the effect of all discarded
-    // off-axis terms is below 0.001 mm across the entire image.
-    let mut world = Vec::new();
-    for (r, &axis) in axes.iter().enumerate() {
-        let step = |i: usize| spacing[i] * info.directions[i][r];
-        let drift: f64 = (0..3)
-            .filter(|&i| i != axis)
-            .map(|i| step(i).abs() * (shape[i] - 1) as f64)
-            .sum();
-        if drift > 0.001 {
-            return Err("oblique".into());
-        }
-        world.push(
-            (0..shape[axis])
-                .map(|i| info.origin_mm[r] + step(axis) * i as f64)
-                .collect::<Vec<_>>(),
-        );
-    }
+    // Keep tilted grids in storage order. Never attach anatomical labels
+    // to an oblique plane or silently resample it.
+    let native = info
+        .obliquity_deg
+        .iter()
+        .any(|&angle| angle > Plane::MAX_TILT_DEG);
+    let (axes, reverse) = if native {
+        ([0, 1, 2], [false; 3])
+    } else {
+        let axial = Plane::Axial.view(&image)?;
+        (
+            axial.axes,
+            [
+                axial.flip[0],
+                !axial.flip[1],
+                info.directions[axial.axes[2]][2] < 0.,
+            ],
+        )
+    };
+    let world: Vec<u8> = voxel_affine_mm(&image.geometry)?
+        .into_iter()
+        .flatten()
+        .flat_map(f64::to_le_bytes)
+        .collect();
+    let range = stats(&image)?;
     let header = serde_json::to_vec(&json!({
-        "shape": shape, "spacing": spacing, "axes": axes, "reverse": reverse, "world": world
+        "shape": shape, "spacing": spacing, "axes": axes, "reverse": reverse,
+        "native": native, "world": world, "range": [range.min, range.max]
     }))?;
-    let mut display = image.clone();
-    normalize(&mut display)?;
     let mut result = Vec::with_capacity(4 + header.len() + image.voxels().len() * 6);
     result.extend_from_slice(&(header.len() as u32).to_le_bytes());
     result.extend_from_slice(&header);
-    for (&raw, &level) in image.voxels().iter().zip(display.voxels()) {
-        result.push((level * 255.).round() as u8);
-        result.push(if level >= 0.5 { 255 } else { 0 });
+    let window = IntensityWindow::auto(range);
+    for &raw in image.voxels() {
+        result.push(window.gray(raw));
+        result.push(if range.normalized(raw) >= 0.5 { 255 } else { 0 });
         result.extend_from_slice(&raw.to_le_bytes());
     }
     Ok(result)
 }
 
+fn read<const N: usize>(input: &mut impl Read) -> io::Result<[u8; N]> {
+    let mut bytes = [0; N];
+    input.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+
+// The cursor request contains three u16 indices and the opaque 96-byte
+// transform from the preview. No image bytes are required.
+fn coordinates(input: &mut impl Read) -> Result<Vec<u8>> {
+    let mut point = [0.; 3];
+    for index in &mut point {
+        *index = f64::from(u16::from_le_bytes(read(input)?));
+    }
+    let mut result = Vec::with_capacity(24);
+    for _ in 0..3 {
+        let mut value = 0.;
+        for index in point {
+            value += index * f64::from_le_bytes(read(input)?);
+        }
+        value += f64::from_le_bytes(read(input)?);
+        result.extend_from_slice(&value.to_le_bytes());
+    }
+    Ok(result)
+}
+
+// Stream six-byte display records in blocks. Return one gray byte per
+// voxel, leaving the original values and mask unchanged.
+fn contrast(input: &mut impl Read) -> Result<Vec<u8>> {
+    let low = f32::from_le_bytes(read(input)?);
+    let high = f32::from_le_bytes(read(input)?);
+    let window = IntensityWindow::new(low, high)?;
+    let count = u32::from_le_bytes(read(input)?) as usize;
+    if !(1..=MAX_SAMPLES).contains(&count) {
+        return Err("sample limit".into());
+    }
+    let mut gray = vec![0; count];
+    let mut block = [0; 6 * 1024];
+    for pixels in gray.chunks_mut(1024) {
+        let records = &mut block[..6 * pixels.len()];
+        input.read_exact(records)?;
+        for (pixel, &[_, _, a, b, c, d]) in pixels.iter_mut().zip(records.as_chunks::<6>().0) {
+            *pixel = window.gray(f32::from_le_bytes([a, b, c, d]));
+        }
+    }
+    Ok(gray)
+}
+
 fn main() -> io::Result<()> {
-    let mut input = io::stdin().lock().take(MAX_FILE + 1);
-    // Stable one-byte failures never expose image contents or free-text metadata.
-    let data = match mri_nifti::read_stream(&mut input, MAX_SAMPLES) {
-        Ok(image) if input.limit() > 0 => preview(image).unwrap_or_else(|_| vec![2]),
-        _ => vec![1],
+    let mut input = io::stdin().lock();
+    // Stable failures never expose image contents or free-text metadata.
+    let data = match read(&mut input)? {
+        [0] => {
+            let mut file = input.take(MAX_FILE + 1);
+            match mri_nifti::read_stream(&mut file, MAX_SAMPLES) {
+                Ok(image) if file.limit() > 0 => preview(image).unwrap_or_else(|_| vec![2]),
+                _ => vec![1],
+            }
+        }
+        [1] => coordinates(&mut input).unwrap_or_default(),
+        [2] => contrast(&mut input).unwrap_or_default(),
+        _ => vec![],
     };
     io::stdout().lock().write_all(&data)
 }

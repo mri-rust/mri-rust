@@ -6,9 +6,11 @@ coronal, and sagittal views. Select a voxel to see its original intensity
 and the CLI commands for exporting the same slices.
 
 Choose **Open local file** in the [viewer](https://mri-rust.github.io/#viewer)
-to inspect an axis-aligned 3D NIfTI-1 file on your device. The Rust
+to inspect a 3D NIfTI-1 file on your device. Tilted scans open in native
+I, J and K planes with RAS coordinates in millimetres. Adjust **Black**
+and **White** to change contrast across all three views. The Rust
 WebAssembly reader accepts `.nii` and `.nii.gz` up to 64 MiB and 8,388,608
-voxels with at most 1,024 per axis. It requires a valid spatial transform
+voxels with at most 1,024 per axis. It requires a valid unsheared transform
 and known units. [Local preview limits](spec/index.md#local-browser-preview)
 are separate from the CLI limits.
 

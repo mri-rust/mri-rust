@@ -71,6 +71,15 @@ fn matrix(g: &Geometry, source: SpatialForm) -> Result<Matrix4<f64>, ProcessErro
     Ok(result)
 }
 
+/// Rows of the active voxel-to-RAS transform in millimetres.
+/// Multiply each row by [i, j, k, 1] to obtain the corresponding coordinate.
+pub fn voxel_affine_mm(g: &Geometry) -> Result<[[f64; 4]; 3], ProcessError> {
+    let matrix = affine(g)?;
+    Ok(std::array::from_fn(|r| {
+        std::array::from_fn(|c| matrix[(r, c)])
+    }))
+}
+
 /// Map a fractional voxel index into millimetres.
 pub fn voxel_to_world(g: &Geometry, ijk: [f64; 3]) -> Result<[f64; 3], ProcessError> {
     transform(&affine(g)?, ijk)

@@ -170,9 +170,11 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
   NIfTI files in a worker. Offline browser tests verify a permuted,
   reflected landmark, coordinate readout, no network requests or saved
   browser state, and no filename in the URL or page.
-- [ ] **Oblique browser views**. Define native-plane labels and full
-  per-point affine readouts for tilted grids. Include sheared and
-  missing-transform cases before expanding the anatomical viewer.
+- [x] **Oblique browser views**. Tilted grids use native I, J and K planes.
+  Rust applies the full affine for each selected voxel. Test a tilted
+  landmark and reject shear and missing transforms.
+- [x] **Local display contrast**. Apply a shared black and white window
+  in Rust across all views. Test clipping, reset and mask independence.
 
 ### Defer
 
