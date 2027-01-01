@@ -1,5 +1,5 @@
 use mri_core::Volume;
-use mri_nifti::{read, write};
+use mri_nifti::{read, read_header, read_with_header, write};
 use std::fs;
 
 #[test]
@@ -50,17 +50,43 @@ fn big_endian_int16_with_scaling() {
     bytes[344..348].copy_from_slice(b"n+1\0");
     bytes.extend_from_slice(&[0xff, 0xfe, 0, 5]);
     fs::write(&path, &bytes).unwrap();
-    let v = read(&path).unwrap();
+    let (header, v) = read_with_header(&path).unwrap();
+    assert_eq!(header, read_header(&path).unwrap());
+    assert_eq!(header.datatype, "int16");
+    assert_eq!(header.shape, [2, 1, 1]);
     assert_eq!(v.voxels(), &[3., 17.]);
     let saved = dir.path().join("out.nii");
     write(&saved, &v).unwrap();
     assert_eq!(read(saved).unwrap().voxels(), v.voxels());
-    for (pos, value) in [(41, 4), (43, 0), (73, 32), (344, 0)] {
+    for (pos, value) in [(41, 4), (43, 0), (73, 32), (344, 0), (108, 0)] {
         let mut invalid = bytes.clone();
         invalid[pos] = value;
         fs::write(&path, invalid).unwrap();
+        assert!(read_header(&path).is_err());
         assert!(read(&path).is_err());
     }
+}
+
+#[test]
+fn compressed_header_without_voxels_is_inspectable() {
+    use flate2::{Compression, write::GzEncoder};
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let src = dir.path().join("sample.nii");
+    let dst = dir.path().join("header.nii.gz");
+    let mut series = mri_core::Series::new([2, 3, 4, 5], vec![0.; 120]).unwrap();
+    series.timing.step = 1.25;
+    series.timing.units = 8;
+    mri_nifti::write_series(&src, &series).unwrap();
+    let bytes = fs::read(src).unwrap();
+    let mut gzip = GzEncoder::new(fs::File::create(&dst).unwrap(), Compression::fast());
+    gzip.write_all(&bytes[..348]).unwrap();
+    gzip.finish().unwrap();
+    let h = read_header(&dst).unwrap();
+    assert_eq!(h.shape, series.shape());
+    assert_eq!(h.timing, Some(series.timing));
+    assert_eq!(h.geometry, series.geometry);
+    assert!(mri_nifti::read_series(&dst).is_err());
 }
 
 #[test]

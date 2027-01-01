@@ -63,6 +63,29 @@ coverage and remaining work.
   maximum, and mean to standard output. File-writing commands are quiet
   on success unless the caller requests a report. Errors go to standard error.
 
+## Inspection and JSON reports
+
+- `mri_nifti::read_header` and `mri info --header-only` inspect the first
+  348 decoded bytes of a 3D or 4D input. Validate format, dimensions,
+  sample limits, datatype, bit depth and voxel offset as in a full read.
+  Do not require or validate extension bytes, voxels or a gzip trailer.
+  Compressed input can buffer additional compressed bytes. For 3D files,
+  `read_with_header` returns the metadata and scaled volume in one pass.
+- `--json` emits one newline-terminated object on success. Invalid images
+  and argument errors produce no JSON. Preserve the existing plain-text
+  reports by default. Exclude filenames and free-text header fields.
+- `info` reports `shape` in x, y, z and optional frame order, `datatype`
+  before scaling, three spatial `spacing` values, `units`, `qform_code`
+  and `sform_code`. Full 3D inspection adds `stats` with scaled `min`,
+  `max` and `mean`. Header-only inspection omits `stats`. Four-dimensional
+  headers add `timing` with `step`, `offset` and `units`. Nonfinite header
+  numbers become JSON null.
+- `stats` and `overlap` use the same keys and values as their text reports.
+  `series-info` reports `shape` and `timing`. With gradient sidecars it
+  adds `gradients` and `low_b_frames`. With a requested `voxel` it returns
+  those indices, `signal`, `mean`, `std_dev` and `tsnr`. Zero variance
+  gives JSON null for `tsnr`.
+
 ## Region processing on main
 
 - All operations reject nonfinite intensities before mutation and preserve

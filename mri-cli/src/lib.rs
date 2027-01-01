@@ -1,5 +1,6 @@
 //! Command-line tools for MRI volumes.
 mod advanced;
+mod info;
 use clap::{Parser, Subcommand};
 use mri_nifti::{Result, read, write};
 use mri_process::{Fit, Normalization};
@@ -11,7 +12,7 @@ use std::{path::PathBuf, process::ExitCode};
     bin_name = "mri",
     version,
     about = "Read, write and process 3-D and 4-D NIfTI images",
-    after_help = "Use .nii or .nii.gz paths. Output files must be new."
+    after_help = "Try a synthetic image\n  mri fake --seed 42 -o sample.nii.gz\n  mri info sample.nii.gz\n  mri stats sample.nii.gz --json\n\nUse .nii or .nii.gz paths. Output files must be new."
 )]
 struct Args {
     #[command(subcommand)]
@@ -20,8 +21,6 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Command {
-    #[command(flatten)]
-    Advanced(advanced::Advanced),
     /// Generate a synthetic MRI phantom without patient data
     #[command(after_help = "Example: mri fake --seed 42 --shape 64,64,32 --output sample.nii.gz")]
     Fake {
@@ -41,8 +40,20 @@ enum Command {
         #[arg(long)]
         frames: Option<usize>,
     },
-    /// Show dimensions, voxel spacing and intensity statistics
-    Info { input: PathBuf },
+    /// Inspect a 3-D volume or a 3-D/4-D header
+    #[command(
+        after_help = "Examples\n  mri info sample.nii.gz\n  mri info series.nii.gz --header-only --json"
+    )]
+    Info {
+        /// Input .nii or .nii.gz file
+        input: PathBuf,
+        /// Skip voxels and statistics. Does not verify the image payload
+        #[arg(long)]
+        header_only: bool,
+        /// Print one JSON object for scripts
+        #[arg(long)]
+        json: bool,
+    },
     /// Rewrite a volume as float32, optionally changing compression
     Convert { input: PathBuf, output: PathBuf },
     /// Measure voxel count, range, mean and population standard deviation
@@ -51,6 +62,9 @@ enum Command {
         /// Restrict the region to ones in a matching binary mask
         #[arg(long)]
         mask: Option<PathBuf>,
+        /// Print one JSON object for scripts
+        #[arg(long)]
+        json: bool,
     },
     /// Scale to [0, 1] by default, optionally using a region or robust limits
     Normalize {
@@ -70,7 +84,13 @@ enum Command {
         report: bool,
     },
     /// Compare two matching binary masks with Dice and Jaccard scores
-    Overlap { first: PathBuf, second: PathBuf },
+    Overlap {
+        first: PathBuf,
+        second: PathBuf,
+        /// Print one JSON object for scripts
+        #[arg(long)]
+        json: bool,
+    },
     /// Gaussian smoothing for continuous intensities (avoid label images)
     Smooth {
         input: PathBuf,
@@ -86,6 +106,8 @@ enum Command {
         #[arg(long, allow_negative_numbers = true)]
         cutoff: f32,
     },
+    #[command(flatten)]
+    Advanced(advanced::Advanced),
 }
 
 #[derive(Clone)]
@@ -125,28 +147,21 @@ fn execute(command: Command) -> Result<()> {
                 write(output, &mri_fake::phantom(shape.0, seed)?)
             }
         }
-        Command::Info { input } => {
-            let v = read(input)?;
-            let stats = mri_process::stats(&v)?;
-            let [x, y, z] = v.shape();
-            let [dx, dy, dz] = v.geometry.spacing;
-            let units = match v.geometry.units {
-                1 => "m",
-                2 => "mm",
-                3 => "µm",
-                _ => "unknown units",
-            };
-            println!(
-                "shape: {x} × {y} × {z}\nspacing: {dx} × {dy} × {dz} {units}\nmin: {}\nmax: {}\nmean: {}",
-                stats.min, stats.max, stats.mean
-            );
-            Ok(())
-        }
+        Command::Info {
+            input,
+            header_only,
+            json,
+        } => info::inspect(&input, header_only, json),
         Command::Convert { input, output } => write(output, &read(input)?),
-        Command::Stats { input, mask } => {
+        Command::Stats { input, mask, json } => {
             let image = read(input)?;
             let mask = mask.map(read).transpose()?;
             let s = mri_process::region_stats(&image, mask.as_ref())?;
+            if json {
+                return info::print_json(serde_json::json!({
+                    "count":s.count,"min":s.min,"max":s.max,"mean":s.mean,"std_dev":s.std_dev
+                }));
+            }
             println!(
                 "count: {}\nmin: {}\nmax: {}\nmean: {}\nstd_dev: {}",
                 s.count, s.min, s.max, s.mean, s.std_dev
@@ -179,8 +194,18 @@ fn execute(command: Command) -> Result<()> {
             }
             Ok(())
         }
-        Command::Overlap { first, second } => {
+        Command::Overlap {
+            first,
+            second,
+            json,
+        } => {
             let o = mri_process::overlap(&read(first)?, &read(second)?)?;
+            if json {
+                return info::print_json(serde_json::json!({
+                    "first":o.first,"second":o.second,"intersection":o.intersection,
+                    "union":o.union,"dice":o.dice,"jaccard":o.jaccard
+                }));
+            }
             println!(
                 "first: {}\nsecond: {}\nintersection: {}\nunion: {}\ndice: {}\njaccard: {}",
                 o.first, o.second, o.intersection, o.union, o.dice, o.jaccard

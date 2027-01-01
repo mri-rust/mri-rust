@@ -56,6 +56,8 @@ pub(super) enum Advanced {
         field_only: bool,
     },
     /// Filter six-connected binary components, then optionally close gaps
+    #[command(group(clap::ArgGroup::new("operation")
+        .args(["min_voxels","largest","close_mm"]).required(true).multiple(true)))]
     CleanMask {
         input: PathBuf,
         output: PathBuf,
@@ -90,6 +92,9 @@ pub(super) enum Advanced {
     /// Inspect a 4-D series and optionally report a voxel signal
     SeriesInfo {
         input: PathBuf,
+        /// Print one JSON object for scripts
+        #[arg(long)]
+        json: bool,
         /// Zero-based voxel indices in x, y, z order
         #[arg(long,num_args=3,value_names=["X","Y","Z"])]
         voxel: Option<Vec<usize>>,
@@ -136,9 +141,6 @@ impl Advanced {
                 largest,
                 close_mm,
             } => {
-                if !largest && min_voxels.is_none() && close_mm.is_none() {
-                    return Err("choose --min-voxels, --largest or --close-mm".into());
-                }
                 let mut mask = read(input)?;
                 if largest || min_voxels.is_some() {
                     process::filter_components(&mut mask, min_voxels.unwrap_or(1), largest)?;
@@ -170,6 +172,7 @@ impl Advanced {
             } => write(output, &read_frame(input, index)?),
             Self::SeriesInfo {
                 input,
+                json,
                 voxel,
                 gradients,
             } => {
@@ -183,28 +186,29 @@ impl Advanced {
                     Some(_) => return Err("expected three voxel indices".into()),
                     None => None,
                 };
-                let units = match data.timing.units {
-                    8 => "s",
-                    16 => "ms",
-                    24 => "µs",
-                    32 => "Hz",
-                    40 => "ppm",
-                    48 => "rad/s",
-                    _ => "unknown",
-                };
+                let units = crate::info::temporal_units(data.timing.units);
                 if !data.voxels().iter().all(|v| v.is_finite()) {
                     return Err(process::ProcessError::NonFinite.into());
                 }
-                println!(
-                    "shape: {x} × {y} × {z} × {n}\nstep: {} {units}\noffset: {} {units}",
-                    data.timing.step, data.timing.offset
-                );
-                if let Some(g) = table {
+                let mut report = if json {
+                    serde_json::json!({"shape":data.shape(), "timing":{
+                        "step": data.timing.step, "offset":data.timing.offset,"units":units
+                    }})
+                } else {
                     println!(
-                        "gradients: {}\nlow_b_frames: {}",
-                        g.len(),
-                        g.iter().filter(|a| a.b_value <= 50.).count()
+                        "shape: {x} × {y} × {z} × {n}\nstep: {} {units}\noffset: {} {units}",
+                        data.timing.step, data.timing.offset
                     );
+                    serde_json::Value::Null
+                };
+                if let Some(g) = table {
+                    let low = g.iter().filter(|a| a.b_value <= 50.).count();
+                    if json {
+                        report["gradients"] = g.len().into();
+                        report["low_b_frames"] = low.into();
+                    } else {
+                        println!("gradients: {}\nlow_b_frames: {low}", g.len());
+                    }
                 }
                 if let Some(values) = signal {
                     let mean = values.iter().map(|v| f64::from(*v)).sum::<f64>() / n as f64;
@@ -214,12 +218,23 @@ impl Advanced {
                         .sum::<f64>()
                         / n as f64)
                         .sqrt();
-                    println!("signal: {values:?}\nmean: {mean}\nstd_dev: {sd}");
-                    if sd > 0. {
-                        println!("tsnr: {}", mean / sd);
+                    let tsnr = if sd > 0. { Some(mean / sd) } else { None };
+                    if json {
+                        report["voxel"] = serde_json::json!(voxel);
+                        report["signal"] = serde_json::json!(values);
+                        report["mean"] = mean.into();
+                        report["std_dev"] = sd.into();
+                        report["tsnr"] = serde_json::json!(tsnr);
                     } else {
-                        println!("tsnr: undefined");
+                        println!("signal: {values:?}\nmean: {mean}\nstd_dev: {sd}");
+                        match tsnr {
+                            Some(value) => println!("tsnr: {value}"),
+                            None => println!("tsnr: undefined"),
+                        }
                     }
+                }
+                if json {
+                    return crate::info::print_json(report);
                 }
                 Ok(())
             }

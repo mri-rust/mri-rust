@@ -20,8 +20,8 @@ The UI exception covers the viewer and documentation site.
 - [x] **Tooling.** Run CI, APT and site publishing from the Rust task runner.
 - [x] **Binary release dependency.** Pin the public Rust `itk` Git revision
   and include the toolkit's license and notice in each distribution.
-- [ ] **Cargo release dependency.** Switch to the registry version after
-  `itk` reaches crates.io and verify the packaged workspace.
+- [ ] **Cargo release dependency.** Switch to registry `itk` 0.1.0 once
+  the configured minimum publication age permits it. Verify the packaged workspace.
 - [ ] **Cross-platform checks.** Review the resolved feature tree, build
   scripts and linked libraries when dependencies change. Exercise all
   release platforms before tagging. Preserve independent reference data
@@ -112,12 +112,10 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
 
 ### First milestone — inspect and verify a volume
 
-- [ ] **Header inspection and JSON output** (`mri-nifti`, `mri-cli`, small).
-  Add `mri info --header-only --json` for scripts that need dimensions,
-  datatype, spacing, units, and transform codes. Separate header parsing
-  from voxel decoding. Prove that a header-only read stops before voxel data,
-  excludes paths and free text by default, and reports no intensity statistics.
-  Test the JSON schema and preserve the existing plain-text output.
+- [x] **Header inspection and JSON output** (`mri-nifti`, `mri-cli`).
+  Added `mri info --header-only --json` for 3D and 4D files. Tests cover
+  header-only fixtures with no payload, scaled integer data, timing, JSON
+  fields, free-text exclusion and the existing plain-text report.
 - [ ] **Voxel and world coordinates** (`mri-core`, medium).
   The library now prefers sform and supports both conversions. Report disagreements and
   oblique axes, and convert both ways with explicit spatial units. Report

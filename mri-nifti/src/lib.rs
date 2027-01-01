@@ -25,10 +25,35 @@ fn suffix(path: &Path) -> Result<&'static str> {
         .ok_or_else(|| "expected a .nii or .nii.gz file".into())
 }
 
+/// Structural metadata without filenames, free text, extensions or voxel values.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Header {
+    /// X, Y, Z and (for a series) the number of frames.
+    pub shape: Vec<usize>,
+    /// On-disk scalar representation, before applying intensity scaling.
+    pub datatype: &'static str,
+    pub geometry: Geometry,
+    /// Present only for a four-dimensional series.
+    pub timing: Option<Timing>,
+}
+
+/// Inspect a scalar 3-D or 4-D NIfTI-1 header. Reads just 348 uncompressed
+/// bytes. A valid header does not guarantee intact voxels or a valid gzip trailer.
+pub fn read_header(path: impl AsRef<Path>) -> Result<Header> {
+    let (_, header) = parse_header(&mut open(path.as_ref())?)?;
+    Ok(header)
+}
+
+/// Read the original metadata and scaled 3-D samples in one pass.
+pub fn read_with_header(path: impl AsRef<Path>) -> Result<(Header, Volume)> {
+    let (header, values) = decode(path.as_ref(), 3, None)?;
+    let image = volume(&header, values)?;
+    Ok((header, image))
+}
+
 /// Read a 3-D scalar NIfTI-1 image and apply intensity scaling once.
 pub fn read(path: impl AsRef<Path>) -> Result<Volume> {
-    let (h, values) = decode(path.as_ref(), 3, None)?;
-    volume(&h, values)
+    Ok(read_with_header(path)?.1)
 }
 
 /// Extract a zero-based 3-D frame, streaming past preceding voxels without
@@ -38,66 +63,100 @@ pub fn read_frame(path: impl AsRef<Path>, index: usize) -> Result<Volume> {
     volume(&h, values)
 }
 
-fn volume(h: &NiftiHeader, values: Vec<f32>) -> Result<Volume> {
-    let mut out = Volume::new([h.dim[1], h.dim[2], h.dim[3]].map(usize::from), values)?;
-    out.geometry = geometry(h);
+fn volume(h: &Header, values: Vec<f32>) -> Result<Volume> {
+    let mut out = Volume::new(h.shape[..3].try_into()?, values)?;
+    out.geometry = h.geometry.clone();
     Ok(out)
 }
 
 /// Read an entire 4-D scalar series with a bounded total sample count.
 pub fn read_series(path: impl AsRef<Path>) -> Result<Series> {
     let (h, values) = decode(path.as_ref(), 4, None)?;
-    let mut out = Series::new(
-        [h.dim[1], h.dim[2], h.dim[3], h.dim[4]].map(usize::from),
-        values,
-    )?;
-    out.geometry = geometry(&h);
-    out.timing = Timing {
-        step: h.pixdim[4],
-        offset: h.toffset,
-        units: h.xyzt_units & 56,
-    };
+    let mut out = Series::new(h.shape.as_slice().try_into()?, values)?;
+    out.geometry = h.geometry;
+    out.timing = h.timing.ok_or("expected 4-D timing metadata")?;
     Ok(out)
 }
 
-fn decode(path: &Path, rank: u16, frame: Option<usize>) -> Result<(NiftiHeader, Vec<f32>)> {
+fn open(path: &Path) -> Result<Box<dyn Read>> {
     let compressed = suffix(path)? == ".nii.gz";
-    let file = BufReader::new(File::open(path)?);
-    let mut input: Box<dyn Read> = if compressed {
+    let file = File::open(path)?;
+    Ok(if compressed {
         Box::new(GzDecoder::new(file))
     } else {
         Box::new(file)
-    };
-    let h = NiftiHeader::from_reader(&mut input)?;
-    if h.sizeof_hdr != 348 || h.magic != *b"n+1\0" || h.dim[0] != rank {
-        return Err(format!("expected a single-file {rank}-D NIfTI-1 image").into());
+    })
+}
+
+fn parse_header(input: &mut impl Read) -> Result<(NiftiHeader, Header)> {
+    // Bound reads before buffering so a plain file or stream stops exactly
+    // at the extension flag, even when the voxel payload is absent.
+    let mut bytes = [0; 348];
+    input.read_exact(&mut bytes)?;
+    let h = NiftiHeader::from_reader(&bytes[..])?;
+    if h.sizeof_hdr != 348 || h.magic != *b"n+1\0" || !matches!(h.dim[0], 3 | 4) {
+        return Err("expected a single-file 3-D or 4-D NIfTI-1 image".into());
     }
     let [width, height, depth, frames] = [h.dim[1], h.dim[2], h.dim[3], h.dim[4]].map(usize::from);
-    let n = voxel_count([width, height, depth])?;
-    if rank == 4 {
+    if h.dim[0] == 4 {
         series_count([width, height, depth, frames])?;
-    }
-    if frame.is_some_and(|i| i >= frames) {
-        return Err("frame index out of range".into());
+    } else {
+        voxel_count([width, height, depth])?;
     }
     use NiftiType::*;
     let datatype = h.data_type()?;
-    if !matches!(
-        datatype,
-        Uint8 | Int8 | Uint16 | Int16 | Uint32 | Int32 | Uint64 | Int64 | Float32 | Float64
-    ) || h.bitpix != (datatype.size_of() * 8) as i16
-    {
+    let name = match datatype {
+        Uint8 => "uint8",
+        Int8 => "int8",
+        Uint16 => "uint16",
+        Int16 => "int16",
+        Uint32 => "uint32",
+        Int32 => "int32",
+        Uint64 => "uint64",
+        Int64 => "int64",
+        Float32 => "float32",
+        Float64 => "float64",
+        _ => return Err("unsupported NIfTI scalar datatype".into()),
+    };
+    if h.bitpix != (datatype.size_of() * 8) as i16 {
         return Err("unsupported or inconsistent NIfTI scalar datatype".into());
     }
     // Bound the work spent skipping optional extensions, even for a gzip stream.
     if !(352.0..=16777216.0).contains(&h.vox_offset) || h.vox_offset.fract() != 0. {
         return Err("invalid NIfTI voxel offset or extensions exceed 16 MiB".into());
     }
-    let skip = h.vox_offset as u64 - 348 + (frame.unwrap_or(0) * n * datatype.size_of()) as u64;
+    let header = Header {
+        shape: h.dim[1..=usize::from(h.dim[0])]
+            .iter()
+            .copied()
+            .map(usize::from)
+            .collect(),
+        datatype: name,
+        geometry: geometry(&h),
+        timing: (h.dim[0] == 4).then_some(Timing {
+            step: h.pixdim[4],
+            offset: h.toffset,
+            units: h.xyzt_units & 56,
+        }),
+    };
+    Ok((h, header))
+}
+
+fn decode(path: &Path, rank: u16, frame: Option<usize>) -> Result<(Header, Vec<f32>)> {
+    let mut input = BufReader::new(open(path)?);
+    let (mut layout, header) = parse_header(&mut input)?;
+    if layout.dim[0] != rank {
+        return Err(format!("expected a {rank}-D image, found {}-D", layout.dim[0]).into());
+    }
+    if frame.is_some_and(|i| i >= header.shape[3]) {
+        return Err("frame index out of range".into());
+    }
+    let n: usize = header.shape[..3].iter().product();
+    let skip = layout.vox_offset as u64 - 348
+        + (frame.unwrap_or(0) * n * layout.data_type()?.size_of()) as u64;
     if io::copy(&mut input.by_ref().take(skip), &mut io::sink())? != skip {
         return Err("truncated NIfTI header or preceding frames".into());
     }
-    let mut layout = h.clone();
     if frame.is_some() {
         layout.dim[0] = 3;
         layout.dim[4] = 1;
@@ -108,7 +167,7 @@ fn decode(path: &Path, rank: u16, frame: Option<usize>) -> Result<(NiftiHeader, 
         return Err("unexpected data after NIfTI volume".into());
     }
     let (values, _) = raw.into_ndarray::<f32>()?.into_raw_vec_and_offset();
-    Ok((h, values))
+    Ok((header, values))
 }
 
 fn geometry(h: &NiftiHeader) -> Geometry {

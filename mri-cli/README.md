@@ -15,6 +15,20 @@ mri threshold scaled.nii mask.nii.gz --cutoff 0.5
 
 Use new output filenames. Existing files are never replaced.
 
+## Inspection on main
+
+```sh
+mri info data.nii.gz --header-only --json
+mri info data.nii.gz --json
+mri stats data.nii.gz --mask mask.nii.gz --json
+mri overlap mask.nii.gz second.nii.gz --json
+mri series-info series.nii.gz --voxel 1 2 3 --json
+```
+
+Header-only mode accepts 3D and 4D inputs. It skips intensity statistics
+and cannot detect a truncated voxel payload. Each successful JSON command
+prints one object to standard output. Diagnostics go to standard error.
+
 ## Processing on main
 
 ```sh

@@ -18,6 +18,25 @@ See [INSTALL.md](INSTALL.md) for Cargo, Homebrew, WinGet, Chocolatey, Scoop, and
 
 ## Processing on the development branch
 
+### Inspect an image without reading its voxels
+
+The 0.3 development version can inspect a 3D or 4D header and produce a
+single JSON object for scripts. Use the [GitHub build](INSTALL.md#directly-from-github).
+
+```sh
+mri fake --shape 16,18,20 --frames 6 -o series.nii.gz
+mri info series.nii.gz --header-only --json
+mri series-info series.nii.gz --voxel 8 9 10 --json
+```
+
+Header inspection reads 348 decoded bytes. It skips voxel statistics,
+extensions and integrity checks on the remaining data. To check all
+samples, run `mri info` on a 3D volume or `mri series-info` on a 4D series.
+Use `--json` with `info`, `stats`, `overlap` or `series-info`. See the
+[report fields](spec/index.md#inspection-and-json-reports).
+
+### Compare regions
+
 The following commands are new since crates.io 0.1.0. Cargo fetches the
 [Rust itk dependency](https://github.com/itk-rust/itk-rust) for N4. Build with
 `cargo build --release --locked -p mri` and use the resulting binary.
