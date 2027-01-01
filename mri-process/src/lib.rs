@@ -84,7 +84,9 @@ pub use diffusion::{Denoised, Gradient, denoise, gradients};
 mod bias;
 pub use bias::{correct_bias, n4_field};
 mod resample;
-pub use resample::{Interpolation, resample, voxel_to_world, world_to_voxel};
+mod spatial;
+pub use resample::{Interpolation, resample};
+pub use spatial::{SpatialForm, SpatialInfo, spatial_info, voxel_to_world, world_to_voxel};
 mod region;
 mod smooth;
 

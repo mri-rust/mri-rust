@@ -35,6 +35,20 @@ samples, run `mri info` on a 3D volume or `mri series-info` on a 4D series.
 Use `--json` with `info`, `stats`, `overlap` or `series-info`. See the
 [report fields](spec/index.md#inspection-and-json-reports).
 
+### Check a landmark in world coordinates
+
+```sh
+mri fake --landmark --shape 8,8,6 -o marker.nii.gz
+mri coords marker.nii.gz --voxel 4 2 3
+mri threshold marker.nii.gz marker-mask.nii --cutoff 200
+mri coords marker-mask.nii --world-mm 4 0 0 --json
+```
+
+The marker is at voxel `[4, 2, 3]`, four millimetres to the right of the
+origin. The threshold leaves exactly that voxel in the mask. Run
+`mri coords FILE` without a point to inspect the selected transform,
+axis directions, spacing, and tilt using just the 3D or 4D header.
+
 ### Compare regions
 
 The following commands are new since crates.io 0.1.0. Cargo fetches the

@@ -29,6 +29,21 @@ Header-only mode accepts 3D and 4D inputs. It skips intensity statistics
 and cannot detect a truncated voxel payload. Each successful JSON command
 prints one object to standard output. Diagnostics go to standard error.
 
+## Coordinates on main
+
+```sh
+mri coords data.nii.gz
+mri coords data.nii.gz --voxel 10 12.5 4 --json
+mri coords data.nii.gz --world-mm -10 5 0
+```
+
+The command reads only the header. It reports the selected transform and
+the angle of each voxel axis to the nearest cardinal direction. If both
+transforms are valid it also compares their positions at the eight corner
+voxel centres. Supply either a zero-based voxel position or a world point
+in millimetres. Neither is rounded or clipped to the image bounds.
+See the [coordinate conventions](../spec/index.md#coordinate-inspection).
+
 ## Processing on main
 
 ```sh

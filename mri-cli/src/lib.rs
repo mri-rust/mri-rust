@@ -1,5 +1,6 @@
 //! Command-line tools for MRI volumes.
 mod advanced;
+mod coords;
 mod info;
 use clap::{Parser, Subcommand};
 use mri_nifti::{Result, read, write};
@@ -36,6 +37,9 @@ enum Command {
         /// Generate a uniform ellipsoid with smooth multiplicative bias
         #[arg(long,conflicts_with_all=["frames","seed"])]
         biased: bool,
+        /// Place one intensity-200 marker at (width/2, height/4, depth/2) on an anisotropic grid
+        #[arg(long, conflicts_with_all=["biased","frames"])]
+        landmark: bool,
         /// Generate a 4-D series with repeated structure and varying noise
         #[arg(long)]
         frames: Option<usize>,
@@ -54,6 +58,8 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Inspect orientation or convert voxel and world coordinates using only the header
+    Coords(coords::Coords),
     /// Rewrite a volume as float32, optionally changing compression
     Convert { input: PathBuf, output: PathBuf },
     /// Measure voxel count, range, mean and population standard deviation
@@ -132,15 +138,19 @@ fn parse_shape(s: &str) -> std::result::Result<Shape, String> {
 fn execute(command: Command) -> Result<()> {
     match command {
         Command::Advanced(command) => command.execute(),
+        Command::Coords(command) => command.execute(),
         Command::Fake {
             output,
             shape,
             seed,
             biased,
+            landmark,
             frames,
         } => {
             if biased {
                 write(output, &mri_fake::biased_phantom(shape.0)?.0)
+            } else if landmark {
+                write(output, &mri_fake::landmark_phantom(shape.0, seed)?)
             } else if let Some(n) = frames {
                 mri_nifti::write_series(output, &mri_fake::repeated(shape.0, n, seed)?)
             } else {

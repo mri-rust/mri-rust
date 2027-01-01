@@ -149,6 +149,36 @@ coverage and remaining work.
   Radius must be positive and finite with a floored extent at most 16
   voxels on each axis.
 
+## Coordinate inspection
+
+- `coords` reads only the header of a 3D volume or 4D series. The reported
+  `shape` covers the three spatial axes. Use `--voxel I J K` or
+  `--world-mm X Y Z` to include both positions. Integer indices refer to
+  voxel centres. Fractional and out-of-bounds positions are allowed.
+  No interpolation, clipping, rounding or intensity lookup occurs.
+- Use the same transform as spatial sampling. Follow the
+  [NIfTI coordinate conventions](https://nifti.nimh.nih.gov/nifti-1/documentation/nifti1fields/nifti1fields_pages/qsform.html/document_view.html)
+  with positive world axes pointing right, anterior and superior. Report the
+  world position of voxel zero and lengths of the three transformed basis
+  vectors in millimetres. These lengths can differ from header spacing.
+- In JSON, `directions` contains the three unit vectors in voxel-axis order.
+  Each `obliquity_deg` value is the angle to the nearest cardinal direction.
+  The orientation label uses each vector's dominant signed component
+  (R/L, A/P, S/I). If absolute components tie within 1e-6 for the maximum
+  or two axes share a dominant world axis, return a null label and retain
+  the vectors. If the mapping is unusable, inspection reports unknown
+  orientation and a reason. A requested conversion fails with status 1.
+- `max_corner_difference_mm` is the greatest Euclidean distance between
+  corresponding sform and qform positions at the eight corner voxel centres.
+  It is null when only one mapping is usable. A difference may be intentional
+  when the transforms refer to different spaces.
+- `fake --landmark` uses a seeded phantom with intensity 200 at
+  `[width/2, height/4, depth/2]` using integer division. The origin is
+  `[width/2, height/2, depth/2]`. Each index step moves 1.5 mm anterior,
+  2 mm left or 3 mm superior, respectively. Use height ≥ 2 to place the
+  marker to the right of the origin. This option excludes `--frames` and
+  `--biased`.
+
 ## Spatial sampling
 
 Choose the sform for a positive code, otherwise a positive-code qform,

@@ -48,6 +48,23 @@ pub fn phantom(shape: [usize; 3], seed: u64) -> Result<Volume, Error> {
     Volume::new(shape, values)
 }
 
+/// An asymmetric test image with one intensity-200 landmark at `[w/2,h/4,d/2]`.
+/// Increasing voxel indices point anterior, left and superior. The reference
+/// voxel `[w/2,h/2,d/2]` is at the world origin. Use h >= 2 for a lateral marker.
+pub fn landmark_phantom(shape: [usize; 3], seed: u64) -> Result<Volume, Error> {
+    let mut v = phantom(shape, seed)?;
+    let [w, h, _] = shape;
+    let [i, j, k] = shape.map(|n| n / 2);
+    v.voxels_mut()[i + w * (h / 4 + h * k)] = 200.;
+    v.geometry.spacing = [1.5, 2., 3.];
+    v.geometry.affine = [
+        [0., -2., 0., 2. * j as f32],
+        [1.5, 0., 0., -1.5 * i as f32],
+        [0., 0., 3., -3. * k as f32],
+    ];
+    Ok(v)
+}
+
 /// A uniform ellipsoid of intensity 100 with a known multiplicative gain.
 /// Background is zero. The second returned volume is the exact gain field.
 pub fn biased_phantom(shape: [usize; 3]) -> Result<(Volume, Volume), Error> {

@@ -10,3 +10,12 @@ Run `mri fake --help` to see output and size options.
 `biased_phantom` returns a uniform ellipsoid affected by a smooth gain and
 the exact field. `repeated` returns a 4D phantom with a different noise seed
 in each frame. Use `mri fake --biased` or `mri fake --frames 12`.
+
+`landmark_phantom([8, 8, 6], 42)` places a single intensity-200 marker at
+voxel `[4, 2, 3]` on a grid with 1.5, 2 and 3 mm spacing. Its world position
+is `[4, 0, 0]` mm. All other intensities match the ordinary seeded phantom.
+
+```sh
+mri fake --landmark --shape 8,8,6 --seed 42 -o marker.nii.gz
+mri coords marker.nii.gz --voxel 4 2 3
+```

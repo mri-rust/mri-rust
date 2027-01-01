@@ -141,3 +141,141 @@ fn masked_reports_and_missing_options() {
     );
     assert!(!dir.join("out.nii").exists());
 }
+
+#[test]
+fn landmark_survives_conversion_and_threshold_at_the_expected_position() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    for args in [
+        &[
+            "fake",
+            "--landmark",
+            "--seed",
+            "12",
+            "--shape",
+            "8,8,6",
+            "-o",
+            "marker.nii.gz",
+        ][..],
+        &["convert", "marker.nii.gz", "marker.nii"],
+        &["threshold", "marker.nii", "mask.nii.gz", "--cutoff", "200"],
+    ] {
+        let output = run(dir, args);
+        assert!(output.status.success(), "{output:?}");
+    }
+    let original = mri_fake::phantom([8, 8, 6], 12).unwrap();
+    for path in ["marker.nii.gz", "marker.nii", "mask.nii.gz"] {
+        let data = mri_nifti::read(dir.join(path)).unwrap();
+        let is_mask = path == "mask.nii.gz";
+        for (index, &value) in data.voxels().iter().enumerate() {
+            let expected = match (index == 4 + 8 * (2 + 8 * 3), is_mask) {
+                (true, true) => 1.,
+                (true, false) => 200.,
+                (false, true) => 0.,
+                (false, false) => original.voxels()[index],
+            };
+            assert_eq!(value, expected);
+        }
+        let position = report(dir, &["coords", path, "--voxel", "4", "2", "3", "--json"]);
+        assert_eq!(position["world_mm"], json!([4., 0., 0.]));
+        assert_eq!(position["orientation"], "ALS");
+        assert_eq!(position["source"], "sform");
+        assert_eq!(position["spacing_mm"], json!([1.5, 2., 3.]));
+    }
+    let inverse = report(
+        dir,
+        &[
+            "coords",
+            "mask.nii.gz",
+            "--world-mm",
+            "-1",
+            "-1.5",
+            "3",
+            "--json",
+        ],
+    );
+    assert_eq!(inverse["voxel"], json!([3., 4.5, 4.]));
+    for args in [
+        &["fake", "--landmark", "--biased"][..],
+        &["fake", "--landmark", "--frames", "3"],
+        &[
+            "coords",
+            "marker.nii",
+            "--voxel",
+            "0",
+            "0",
+            "0",
+            "--world-mm",
+            "0",
+            "0",
+            "0",
+        ],
+        &["coords", "marker.nii", "--world-mm", "0", "0"],
+    ] {
+        assert_eq!(run(dir, args).status.code(), Some(2));
+    }
+}
+
+#[test]
+fn coords_uses_only_the_header_and_never_invents_an_orientation() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let path = dir.join("private.nii");
+    let mut series = Series::new([2, 2, 2, 3], vec![0.; 24]).unwrap();
+    series.geometry.qform_code = 1;
+    series.geometry.offset = [0., 3., 4.];
+    write_series(&path, &series).unwrap();
+    let mut header = fs::read(&path).unwrap();
+    header.truncate(348);
+    fs::write(&path, &header).unwrap();
+    let args = ["coords", "private.nii", "--json"];
+    let info = report(dir, &args);
+    assert_eq!(info["shape"], json!([2, 2, 2]));
+    assert_eq!(info["max_corner_difference_mm"], 5.);
+    assert_eq!(info["orientation"], "RAS");
+    assert!(!info.to_string().contains("private"));
+    let outside = report(
+        dir,
+        &[
+            "coords",
+            "private.nii",
+            "--voxel",
+            "-1.5",
+            "5",
+            "10",
+            "--json",
+        ],
+    );
+    assert_eq!(outside["world_mm"], json!([-1.5, 5., 10.]));
+    let nonfinite = run(
+        dir,
+        &[
+            "coords",
+            "private.nii",
+            "--world-mm",
+            "0",
+            "NaN",
+            "0",
+            "--json",
+        ],
+    );
+    assert_eq!(nonfinite.status.code(), Some(1));
+    assert!(nonfinite.stdout.is_empty());
+    header[252..256].fill(0);
+    fs::write(&path, &header).unwrap();
+    let unknown = report(dir, &args);
+    assert_eq!(unknown.get("orientation"), Some(&Value::Null));
+    assert!(unknown.get("world_mm").is_none());
+    let text = run(dir, &["coords", "private.nii"]);
+    assert!(
+        String::from_utf8(text.stdout)
+            .unwrap()
+            .contains("orientation: unknown")
+    );
+    let fail = run(
+        dir,
+        &["coords", "private.nii", "--voxel", "0", "0", "0", "--json"],
+    );
+    assert_eq!(fail.status.code(), Some(1));
+    assert!(fail.stdout.is_empty());
+}

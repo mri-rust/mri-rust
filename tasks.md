@@ -116,16 +116,14 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
   Added `mri info --header-only --json` for 3D and 4D files. Tests cover
   header-only fixtures with no payload, scaled integer data, timing, JSON
   fields, free-text exclusion and the existing plain-text report.
-- [ ] **Voxel and world coordinates** (`mri-core`, medium).
-  The library now prefers sform and supports both conversions. Report disagreements and
-  oblique axes, and convert both ways with explicit spatial units. Report
-  unknown orientation when neither transform is usable. Check flipped,
-  permuted, anisotropic, and singular cases against independent reference
-  points. A round trip alone could hide a left-right reversal.
-- [ ] **Asymmetric phantoms** (`mri-fake`, small).
-  Add a labelled landmark on one side, unequal spacing, and a known affine.
-  Keep existing seeded output stable. Verify that the landmark survives
-  conversion and thresholding at the same world position.
+- [x] **Voxel and world coordinates** (`mri-process`, `mri-cli`).
+  `mri coords` shares transform selection with resampling. It converts both
+  ways in millimetres and reports obliquity, unknown orientation and
+  maximum sform/qform separation. Tests use independent reference points.
+- [x] **Asymmetric phantoms** (`mri-fake`, `mri-cli`).
+  `mri fake --landmark` sets a single marker on a permuted, anisotropic grid.
+  Tests check world position after conversion and thresholding and compare
+  all other intensities against the original seeded generator.
 - [ ] **Slice and montage export** (optional `mri-render`, `mri-cli`, medium).
   Use the spatial tests above to define `mri snapshot` for a slice or
   evenly spaced grid of slices. Respect physical aspect ratio and allow
