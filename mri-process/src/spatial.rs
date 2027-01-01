@@ -134,6 +134,21 @@ impl SpatialInfo {
 
 /// Inspect the transform used for resampling. A difference can be intentional
 /// when the qform and sform describe different reference spaces.
+///
+/// ```
+/// use mri_core::Geometry;
+/// use mri_process::{spatial_info, voxel_to_world};
+///
+/// let grid = Geometry {
+///     affine: [[0., -2., 0., 8.], [1.5, 0., 0., -6.], [0., 0., 3., -9.]],
+///     ..Geometry::default()
+/// };
+/// let info = spatial_info(&grid, [8, 8, 6])?;
+/// assert_eq!(info.orientation().as_deref(), Some("ALS"));
+/// assert_eq!(info.spacing_mm, [1.5, 2., 3.]);
+/// assert_eq!(voxel_to_world(&grid, [4., 2., 3.])?, [4., 0., 0.]);
+/// # Ok::<(), mri_process::ProcessError>(())
+/// ```
 pub fn spatial_info(g: &Geometry, shape: [usize; 3]) -> Result<SpatialInfo, ProcessError> {
     if shape.contains(&0) {
         return Err(ProcessError::Transform);

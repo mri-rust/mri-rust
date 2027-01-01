@@ -14,6 +14,9 @@ pub(super) fn ci() -> Result {
         "warnings",
     ])?;
     cargo(&["test", "--workspace", "--locked"])?;
+    run(Command::new("cargo")
+        .env("RUSTDOCFLAGS", "-D warnings")
+        .args(["doc", "--workspace", "--no-deps", "--locked"]))?;
     let check = ["check", "--locked", "-p", "mri", "--no-default-features"];
     cargo(&check)?;
     for feature in ["fake", "process", "nifti", "cli"] {

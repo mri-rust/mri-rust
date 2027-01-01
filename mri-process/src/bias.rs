@@ -1,5 +1,5 @@
 //! Multilevel N4 bias estimation on an axis-aligned local ITK grid.
-//! See Tustison et al., https://doi.org/10.1109/TMI.2010.2046908.
+//! See [Tustison et al.](https://doi.org/10.1109/TMI.2010.2046908).
 mod histogram;
 mod spline;
 
