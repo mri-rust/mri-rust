@@ -48,6 +48,46 @@ pub fn phantom(shape: [usize; 3], seed: u64) -> Result<Volume, Error> {
     Volume::new(shape, values)
 }
 
+/// A uniform ellipsoid of intensity 100 with a known multiplicative gain.
+/// Background is zero. The second returned volume is the exact gain field.
+pub fn biased_phantom(shape: [usize; 3]) -> Result<(Volume, Volume), Error> {
+    let count = voxel_count(shape)?;
+    let mut values = Vec::with_capacity(count);
+    let mut gain = Vec::with_capacity(count);
+    let [w, h, d] = shape;
+    let coordinate = |i: usize, n: usize| (2. * i as f32 + 1.) / n as f32 - 1.;
+    for k in 0..d {
+        let z = coordinate(k, d);
+        for j in 0..h {
+            let y = coordinate(j, h);
+            for i in 0..w {
+                let x = coordinate(i, w);
+                let g = (0.35 * x - 0.15 * y + 0.1 * z * z).exp();
+                gain.push(g);
+                values.push(if x * x + y * y + z * z <= 0.8 {
+                    100. * g
+                } else {
+                    0.
+                });
+            }
+        }
+    }
+    Ok((Volume::new(shape, values)?, Volume::new(shape, gain)?))
+}
+
+/// Repeat the geometric phantom with independently seeded background noise.
+/// Frame zero is identical to `phantom(shape, seed)`.
+pub fn repeated(shape: [usize; 3], frames: usize, seed: u64) -> Result<mri_core::Series, Error> {
+    let [x, y, z] = shape;
+    let dimensions = [x, y, z, frames];
+    let mut data = Vec::with_capacity(mri_core::series_count(dimensions)?);
+    for i in 0..frames {
+        let volume = phantom(shape, seed.wrapping_add(i as u64))?;
+        data.extend_from_slice(volume.voxels());
+    }
+    mri_core::Series::new(dimensions, data)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

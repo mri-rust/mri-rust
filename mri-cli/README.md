@@ -28,3 +28,8 @@ mri overlap mask.nii.gz second.nii
 
 Masks must be binary and have the same grid and geometry as the image.
 The normalization commands set values outside the mask to zero.
+
+Use `clean-mask` for component filtering or closing, `resample` to match a
+reference grid, and `bias-correct` for N4 using a local Python environment
+with SimpleITK and NumPy. The 4D commands are `frame`, `series-info` and
+experimental `denoise`. Each accepts `--help` for its precise input contract.

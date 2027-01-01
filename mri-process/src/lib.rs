@@ -77,6 +77,14 @@ mod tests {
     }
 }
 
+mod mask;
+pub use mask::{Components, close_mask, filter_components};
+mod diffusion;
+pub use diffusion::{Denoised, Gradient, denoise, gradients};
+mod bias;
+pub use bias::{correct_bias, n4_field};
+mod resample;
+pub use resample::{Interpolation, resample, voxel_to_world, world_to_voxel};
 mod region;
 mod smooth;
 
@@ -99,6 +107,14 @@ pub enum ProcessError {
     Spacing,
     Shear,
     KernelSize,
+    N4Shape,
+    N4Backend,
+    NonPositive,
+    Cleanup,
+    Transform,
+    Patch,
+    Decomposition,
+    Gradients,
 }
 
 impl std::fmt::Display for ProcessError {
@@ -112,9 +128,17 @@ impl std::fmt::Display for ProcessError {
             Self::CollapsedRange => "selected percentiles have the same intensity",
             Self::ZeroVariance => "z-scores require nonzero variance",
             Self::Width => "FWHM must be positive and finite",
-            Self::Units => "smoothing requires known spatial units",
-            Self::Spacing => "smoothing requires positive finite axis lengths",
-            Self::Shear => "smoothing requires orthogonal voxel axes",
+            Self::Units => "operation requires known spatial units",
+            Self::Spacing => "operation requires positive finite axis lengths",
+            Self::Shear => "operation requires orthogonal voxel axes",
+            Self::N4Shape => "N4 needs at least two samples on each axis",
+            Self::N4Backend => "N4 failed: check the input and --python interpreter with NumPy and SimpleITK installed",
+            Self::NonPositive => "N4 foreground and gain values must be finite and strictly positive",
+            Self::Cleanup => "select a component filter or a positive closing radius (maximum 16 voxels per axis)",
+            Self::Transform => "missing, invalid or singular spatial transform",
+            Self::Patch => "MP-PCA needs 4 to 256 frames, an odd patch width of 3 to 11 and more patch samples than frames",
+            Self::Decomposition => "could not compute the local PCA decomposition",
+            Self::Gradients => "expected one nonnegative b-value and one valid gradient per frame in FSL format",
             Self::KernelSize => "Gaussian radius exceeds 128 voxels, reduce FWHM",
         })
     }

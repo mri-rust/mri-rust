@@ -104,3 +104,101 @@ fn masked_processing_commands() {
     );
     assert!(!dir.path().join("bad.nii").exists());
 }
+
+#[test]
+fn series_commands_and_bad_sidecars() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |args: &[&str], ok: bool| {
+        let result = Command::new(env!("CARGO_BIN_EXE_mri-cli"))
+            .current_dir(dir.path())
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(result.status.success(), ok, "{args:?}: {result:?}");
+        String::from_utf8(result.stdout).unwrap()
+    };
+    run(
+        &[
+            "fake",
+            "--frames",
+            "5",
+            "--shape",
+            "6,6,6",
+            "-o",
+            "series.nii.gz",
+        ],
+        true,
+    );
+    run(&["fake", "--biased", "--frames", "2"], false);
+    let report = run(
+        &["series-info", "series.nii.gz", "--voxel", "1", "2", "3"],
+        true,
+    );
+    assert!(report.contains("6 × 6 × 6 × 5") && report.contains("signal:"));
+    run(&["frame", "series.nii.gz", "one.nii", "--index", "2"], true);
+    run(
+        &[
+            "resample",
+            "one.nii",
+            "out.nii",
+            "--method",
+            "linear",
+            "--reference",
+            "one.nii",
+        ],
+        true,
+    );
+    run(
+        &["threshold", "out.nii", "mask.nii", "--cutoff", "10"],
+        true,
+    );
+    run(&["clean-mask", "mask.nii", "big.nii", "--largest"], true);
+    run(&["clean-mask", "mask.nii", "bad.nii"], false);
+    run(&["denoise", "series.nii.gz", "clean.nii"], true);
+    run(
+        &["denoise", "series.nii.gz", "noise.nii", "--noise-only"],
+        true,
+    );
+    assert_eq!(
+        mri_nifti::read_series(dir.path().join("clean.nii"))
+            .unwrap()
+            .shape(),
+        [6, 6, 6, 5]
+    );
+    std::fs::write(dir.path().join("bad.bval"), "0 1000").unwrap();
+    std::fs::write(dir.path().join("bad.bvec"), "0 1\n0 0\n0 0").unwrap();
+    run(
+        &[
+            "denoise",
+            "series.nii.gz",
+            "bad.nii",
+            "--bvals",
+            "bad.bval",
+            "--bvecs",
+            "bad.bvec",
+        ],
+        false,
+    );
+    assert!(!dir.path().join("bad.nii").exists());
+}
+
+#[test]
+fn signal_and_zero_variance() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("tiny.nii");
+    let series = mri_core::Series::new([2, 1, 1, 2], vec![1., 4., 3., 4.]).unwrap();
+    mri_nifti::write_series(&file, &series).unwrap();
+    let info = |x: &str| {
+        let result = Command::new(env!("CARGO_BIN_EXE_mri-cli"))
+            .arg("series-info")
+            .arg(&file)
+            .args(["--voxel", x, "0", "0"])
+            .output()
+            .unwrap();
+        assert!(result.status.success());
+        String::from_utf8(result.stdout).unwrap()
+    };
+    assert!(info("0").contains("mean: 2\nstd_dev: 1\ntsnr: 2"));
+    let constant = info("1");
+    assert!(constant.contains("tsnr: undefined") && constant.contains("step: 1 unknown"));
+}

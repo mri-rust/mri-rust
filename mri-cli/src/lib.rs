@@ -1,4 +1,5 @@
 //! Command-line tools for MRI volumes.
+mod advanced;
 use clap::{Parser, Subcommand};
 use mri_nifti::{Result, read, write};
 use mri_process::{Fit, Normalization};
@@ -9,7 +10,7 @@ use std::{path::PathBuf, process::ExitCode};
     name = "mri",
     bin_name = "mri",
     version,
-    about = "Read, write and process 3-D NIfTI images",
+    about = "Read, write and process 3-D and 4-D NIfTI images",
     after_help = "Use .nii or .nii.gz paths. Output files must be new."
 )]
 struct Args {
@@ -19,6 +20,8 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Command {
+    #[command(flatten)]
+    Advanced(advanced::Advanced),
     /// Generate a synthetic MRI phantom without patient data
     #[command(after_help = "Example: mri fake --seed 42 --shape 64,64,32 --output sample.nii.gz")]
     Fake {
@@ -31,6 +34,12 @@ enum Command {
         /// Repeatable noise seed
         #[arg(long, default_value_t = 0)]
         seed: u64,
+        /// Generate a uniform ellipsoid with smooth multiplicative bias
+        #[arg(long,conflicts_with_all=["frames","seed"])]
+        biased: bool,
+        /// Generate a 4-D series with repeated structure and varying noise
+        #[arg(long)]
+        frames: Option<usize>,
     },
     /// Show dimensions, voxel spacing and intensity statistics
     Info { input: PathBuf },
@@ -100,11 +109,22 @@ fn parse_shape(s: &str) -> std::result::Result<Shape, String> {
 
 fn execute(command: Command) -> Result<()> {
     match command {
+        Command::Advanced(command) => command.execute(),
         Command::Fake {
             output,
             shape,
             seed,
-        } => write(output, &mri_fake::phantom(shape.0, seed)?),
+            biased,
+            frames,
+        } => {
+            if biased {
+                write(output, &mri_fake::biased_phantom(shape.0)?.0)
+            } else if let Some(n) = frames {
+                mri_nifti::write_series(output, &mri_fake::repeated(shape.0, n, seed)?)
+            } else {
+                write(output, &mri_fake::phantom(shape.0, seed)?)
+            }
+        }
         Command::Info { input } => {
             let v = read(input)?;
             let stats = mri_process::stats(&v)?;

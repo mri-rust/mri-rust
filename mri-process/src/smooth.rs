@@ -4,7 +4,7 @@ use mri_core::{Geometry, Volume};
 
 /// Use the sform axis lengths if present, otherwise the header spacing.
 /// A sheared grid requires a non-separable filter for an isotropic physical blur.
-fn spacing_mm(g: &Geometry) -> Result<[f64; 3], ProcessError> {
+pub(crate) fn spacing_mm(g: &Geometry) -> Result<[f64; 3], ProcessError> {
     let scale = match g.units {
         1 => 1000.,
         2 => 1.,

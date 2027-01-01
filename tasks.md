@@ -36,25 +36,38 @@ Use `bin/ci` for Rust tests and `uv run --with nibabel --with scipy python bin/t
   Warn that smoothing blurs boundaries and should be applied only to
   continuous intensities.
 
-### Follow-up experiments
+### Follow-up experiments completed on main, 2027-01-01
 
-- [ ] **Bias field correction.** Intensity scaling cannot remove a spatial
-  gain gradient. Extend `mri-fake` with a known smooth multiplicative field
-  and a uniform foreground. Benchmark an opt-in N4 integration against
-  [SimpleITK](https://simpleitk.readthedocs.io/en/master/link_N4BiasFieldCorrection_docs.html).
-  Measure recovery of the known field and preservation of tissue contrast.
-- [ ] **Mask cleanup and boundary evaluation.** Compare connected-component
-  filtering and physical-radius closing on synthetic masks with holes and
-  disconnected islands. Include small valid components and measure surface
-  distances as well as overlap. Avoid automatic cleanup of user masks.
-- [ ] **Resampling.** After voxel/world coordinate tests, evaluate nearest
-  neighbour sampling for labels and linear interpolation for intensities.
-  Verify landmark position, axis order and field-of-view coverage against
-  [NiBabel resampling](https://nipy.org/nibabel/reference/nibabel.processing.html).
-- [ ] **Diffusion denoising.** Defer until 4D frames and gradients are
-  supported. Evaluate noise estimates on repeated synthetic acquisitions
-  before any interpolation or smoothing, following the [MRtrix guidance](https://mrtrix.readthedocs.io/en/dev/reference/commands/dwidenoise.html).
-  Do not market a spatial blur as diffusion noise correction.
+Reproduce these synthetic checks with `bin/test-advanced` using the
+[development instructions](README.md#development). Numbers below are
+fixture results, with no clinical performance claims.
+
+- [x] **N4 bias correction.** Added a known gain field to `mri-fake` and
+  integrated [SimpleITK N4](https://simpleitk.readthedocs.io/en/master/link_N4BiasFieldCorrection_docs.html).
+  Compare a direct ITK file-based fit to the CLI adapter. On the uniform
+  ellipsoid the coefficient of variation fell from 0.15226 to 0.00301.
+  A second two-region fixture recovered 1.5979 for a target ratio of 1.6.
+- [x] **Mask cleanup and boundary evaluation.** Size filtering, largest
+  component selection and physical closing are opt-in. The known cube
+  with an island and hole matched the expected mask voxel for voxel.
+  Symmetric boundary Hausdorff distance fell from 4.899 mm to zero.
+  The distance measurement lives in the validation script.
+- [x] **Resampling.** World-coordinate nearest and trilinear interpolation
+  matched [NiBabel](https://nipy.org/nibabel/reference/nibabel.processing.html)
+  on flipped and permuted axes, unequal spacing and partial coverage.
+- [x] **4D and diffusion.** Added frame extraction, signal summaries,
+  gradient checks and experimental MP-PCA. On a known rank-one signal
+  with 12 frames, RMSE fell from 2.0011 to 0.6239 and estimated noise
+  SD was 1.994 for a target of 2. See [MRtrix guidance](https://mrtrix.readthedocs.io/en/dev/dwi_preprocessing/denoising.html).
+
+### Further validation
+
+- [ ] Check mask sensitivity and larger fields of view for N4. Compare the
+  recovered field up to global scale on synthetic scans with multiple tissues.
+- [ ] Benchmark overlapping patches on larger diffusion datasets. Compare
+  held-out residuals and runtime with MRtrix, including spatially varying
+  noise. Keep the experimental label until the comparison is complete.
+- [ ] Add chunked series processing above the current aggregate sample cap.
 
 ## Ideas from the VoxBox review
 
@@ -79,7 +92,7 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
   excludes paths and free text by default, and reports no intensity statistics.
   Test the JSON schema and preserve the existing plain-text output.
 - [ ] **Voxel and world coordinates** (`mri-core`, medium).
-  Define how to choose between qform and sform, report disagreements and
+  The library now prefers sform and supports both conversions. Report disagreements and
   oblique axes, and convert both ways with explicit spatial units. Report
   unknown orientation when neither transform is usable. Check flipped,
   permuted, anisotropic, and singular cases against independent reference
@@ -102,8 +115,7 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
   intensity. Test keyboard navigation, zoom, edge slices, and small screens.
 - [ ] **Mask alignment** (`mri-process` and `mri-render`, medium).
   Start with a translucent same-grid mask and reject geometry mismatches.
-  Later support explicit resampling through world coordinates with nearest
-  neighbour sampling for discrete labels. Check a translated landmark,
+  Use the implemented nearest-neighbour resampling for discrete labels. Check a translated landmark,
   out-of-bounds samples, and preservation of the input label set.
 - [ ] **Batch quality checks** (`mri-cli`, medium).
   Generate deterministic JSON Lines summaries and optional contact sheets
@@ -117,12 +129,13 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
 
 ### Larger investigations
 
-- [ ] **4D time series**. Prototype bounded frame reads and a separate time
-  axis without changing the 3D Volume contract. Use a synthetic signal with
-  known mean and variance. Define behavior for zero variance and missing
-  time units before adding playback or temporal signal-to-noise summaries.
-- [ ] **BIDS and diffusion metadata**. After frame support, resolve inherited
-  sidecars and validate gradient counts against frames. Test conflicting
+- [x] **4D time series.** Bound full-series reads and support individual
+  frame extraction. Report temporal signal-to-noise as undefined for zero
+  variance. Label missing time units explicitly.
+- [ ] **4D playback.** Add a frame selector and timing-aware playback
+  to the website after extending the synthetic preview.
+- [ ] **BIDS and diffusion metadata**. Resolve inherited
+  sidecars. Gradient counts and directions are now checked against frames. Test conflicting
   metadata, missing fields, and coordinate conventions. Expose an allowlist
   of fields in reports.
 - [ ] **Additional formats**. Prioritize a DICOM series reader as an optional

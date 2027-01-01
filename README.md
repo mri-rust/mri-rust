@@ -43,14 +43,64 @@ on the same grid. Smoothing blurs boundaries, so keep the original intensities
 and avoid smoothing masks. See the [processing assessment](tasks.md) and
 [precise behavior](spec/index.md).
 
+### Correct a known bias field and clean a mask
+
+Only `bias-correct` needs [a local Python environment](INSTALL.md#optional-n4-backend)
+with NumPy and SimpleITK. Give it a mask of positive foreground intensities
+when background noise is present. Fitting uses the selected region. The
+estimated gain is divided out across the whole image.
+
+```sh
+mri fake --biased --shape 40,40,40 -o biased.nii.gz
+mri threshold biased.nii.gz foreground.nii --cutoff 1
+mri clean-mask foreground.nii clean.nii --largest --close-mm 1
+mri bias-correct biased.nii.gz corrected.nii --mask clean.nii
+mri stats corrected.nii --mask clean.nii
+```
+
+`--min-voxels 20` removes six-connected islands with fewer than 20 voxels.
+Small regions may be meaningful. Inspect the result alongside the original.
+Use `--field-only` with `bias-correct` to inspect the estimated gain.
+
+### Match an existing reference grid
+
+Given images already aligned in a common world space, choose the reference
+grid and specify interpolation explicitly. Nearest neighbour preserves
+discrete labels. Linear interpolation is for continuous intensities.
+Resampling cannot estimate alignment between scans. Out-of-bounds samples
+become zero.
+
+```sh
+mri resample labels.nii labels-aligned.nii --reference target.nii --method nearest
+mri resample source.nii aligned.nii --reference target.nii --method linear
+```
+
+### Work with a 4D series
+
+```sh
+mri fake --frames 12 --seed 42 --shape 16,16,16 -o series.nii.gz
+mri series-info series.nii.gz --voxel 8 8 8
+mri frame series.nii.gz first.nii --index 0
+mri denoise series.nii.gz denoised.nii.gz --patch 5
+mri denoise series.nii.gz noise.nii --patch 5 --noise-only
+```
+
+This example generates repeated noisy phantoms. For real diffusion data
+use raw, unfiltered acquisitions before motion correction, interpolation or
+smoothing. **MP-PCA is experimental.** Check residuals for lost structure.
+The output keeps the input frame order. Pass `--bvals scan.bval --bvecs scan.bvec`
+to `series-info` or `denoise` to validate FSL sidecars. Keep those sidecars
+with the output yourself. See [MRtrix guidance](https://mrtrix.readthedocs.io/en/dev/dwi_preprocessing/denoising.html)
+and [our algorithm and limits](spec/index.md#diffusion-series).
+
 ## Libraries
 
 | Crate | Wrapper feature | Purpose |
 | --- | --- | --- |
 | [mri](mri/) | defaults | Library entry point and the installable `mri` command |
-| [mri-core](mri-core/) | always available | Volume, geometry and checked indexing |
+| [mri-core](mri-core/) | always available | Volumes, 4D series, geometry and checked indexing |
 | [mri-nifti](mri-nifti/) | `nifti` | Read and write .nii and .nii.gz |
-| [mri-process](mri-process/) | `process` | Region statistics, normalization, mask overlap and Gaussian smoothing |
+| [mri-process](mri-process/) | `process` | Intensity processing, mask operations, N4 integration, resampling and MP-PCA |
 | [mri-fake](mri-fake/) | `fake` | Geometric phantom with seeded noise |
 | [mri-cli](mri-cli/) | `cli` | Argument parsing and command implementations |
 
@@ -73,10 +123,11 @@ fn main() -> mri::nifti::Result<()> {
 
 ## Scope and data handling
 
-This release supports single-file scalar NIfTI-1 volumes. Output is float32
-with spatial calibration preserved. Other metadata, including free text and
-extensions, is discarded. DICOM, 4D series, and raw scanner data are outside
-the current scope. See the [format and processing specification](spec/index.md).
+The crates.io 0.1.0 release supports single-file 3D scalar NIfTI-1 images.
+The development branch also supports 4D series. The in-memory limit is
+134,217,728 samples for the complete image. Output is float32 with spatial
+calibration and, for 4D output, frame timing. Free text and extensions are
+discarded. DICOM and raw scanner data are outside the current scope. See the [format and processing specification](spec/index.md).
 
 The CLI runs locally. Images, filenames, and metadata may identify individuals.
 Use synthetic data in examples, tests, bug reports, and screenshots. These
@@ -87,6 +138,7 @@ tools do not anonymize images and have no clinical validation.
 - `bin/ci` runs formatting, Clippy, unit, integration, and documentation tests and checks each feature separately.
 - `uv run --with nibabel python bin/test-nibabel` checks scaling and orientation with an independent reader.
 - `uv run --with nibabel --with scipy python bin/test-processing` checks processing on synthetic images.
+- `uv run --python 3.13 --with nibabel --with scipy --with SimpleITK python bin/test-advanced` checks N4, masks, resampling, frame timing and MP-PCA.
 - `cargo doc --workspace --no-deps` builds the API reference.
 - `make site` checks and builds the [SvelteKit and Lily documentation](mri-rust.github.io/).
 - [Packaging](packaging/README.md) describes builds, release artifacts and signing.

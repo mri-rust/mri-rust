@@ -28,3 +28,10 @@ standard deviation. Masks must be binary with identical shape and geometry.
 `overlap` reports Dice and Jaccard with the associated foreground counts.
 `smooth(&mut image, 2.)` applies a 2 mm FWHM Gaussian to continuous data
 on an orthogonal grid with known spatial units.
+
+## Advanced operations on main
+
+- `filter_components` uses six-connected foreground. `close_mask` uses a ball in millimetres.
+- `voxel_to_world` and `world_to_voxel` use millimetres. `resample` takes a reference volume and an explicit `Interpolation` method.
+- `n4_field` requires a local Python environment with SimpleITK and NumPy. `correct_bias` applies a multiplicative field in Rust.
+- `gradients` checks FSL diffusion tables. Experimental `denoise` takes an unfiltered series and returns a denoised series and a 3D noise map.

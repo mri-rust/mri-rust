@@ -1,19 +1,19 @@
 # MRI volume and CLI behavior
 
-- The in-memory model is a single 3D grid with float32 intensities. Each
+- A Volume is a 3D grid. A Series adds a fourth axis of 3D frames. Both use float32 intensities. Each
   dimension is in 1–32767, with a total limit of 134,217,728 voxels.
   Values are stored at `x + width * (y + height * z)`. Indexing starts at zero.
 - The reader accepts single-file [NIfTI-1](https://afni.nimh.nih.gov/pub/dist/doc/nifti/nifti1_h.pdf)
-  with three dimensions, signed or unsigned 8/16/32/64-bit integer or 32/64-bit
+  with three or four dimensions, signed or unsigned 8/16/32/64-bit integer or 32/64-bit
   floating-point samples, and either byte order. The voxel offset must be an
   integer from 352 through 16 MiB. The input stream must end after the voxel array.
   The filename must end in `.nii` or `.nii.gz`. The latter selects gzip.
 - The reader uses the nifti crate to convert scaled intensities to float32.
   Float64 and large integers can lose precision. The writer uses float32,
   unit slope, and zero intercept. Spacing, spatial units, qform and sform
-  fields are carried through. No resampling or reorientation is performed.
+  fields are carried through. Format conversion does not resample or reorient.
   Output uses a temporary file in the destination directory and refuses
-  existing paths. Conversion drops extensions and nonspatial metadata.
+  existing paths. Conversion drops extensions and free text. Series preserve timing.
 - `stats` returns the minimum, maximum, and arithmetic mean over all voxels.
   `normalize` maps the minimum to zero and the maximum to one. Constant
   images become zero. `threshold` returns a float32 mask with one at or
@@ -24,7 +24,7 @@
   1 mm spacing, seed zero and output `phantom.nii.gz`. No external data
   or random device is needed to generate the values.
 - CLI status codes are 0 for success or help, 1 for execution failures,
-  and 2 for argument errors. `info` prints dimensions, spacing, minimum,
+  and 2 for argument parsing errors. `info` prints dimensions, spacing, minimum,
   maximum, and mean to standard output. File-writing commands are quiet
   on success unless the caller requests a report. Errors go to standard error.
 
@@ -62,3 +62,74 @@
   normalized Gaussian to radius round(4 × sigma), with half values rounded
   up. Reject radii above 128 voxels before filtering. Use reflected edges
   with repeated endpoints, float64 sums and float32 output after each axis.
+
+## Field correction and masks
+
+- `fake --biased` creates a uniform ellipsoid of intensity 100 before
+  multiplication by exp(0.35x − 0.15y + 0.1z²), evaluated at voxel centres
+  normalized to the interval [−1, 1] on each axis. Background is zero.
+- `bias-correct` runs [SimpleITK N4](https://simpleitk.readthedocs.io/en/master/link_N4BiasFieldCorrection_docs.html)
+  with iteration limits 30, 20 and 10 on the full input grid. Fit on
+  positive intensities or an explicit matching binary mask containing
+  only positive samples. Reject empty regions, nonfinite intensities,
+  singleton axes and invalid spacing. Use the same physical axis lengths
+  as smoothing. An isolated local interpreter receives a float32 image
+  and uint8 mask through stdin. It returns the exponential of the fitted
+  log field as float32. Reject a failed process, incorrect length or
+  nonpositive or nonfinite gain. Divide the entire image by this field,
+  or save the field with `--field-only`. N4 does not fix absolute scaling.
+- `clean-mask` accepts binary input. It filters face-connected foreground
+  components by minimum voxel count and optionally keeps just the largest,
+  resolving ties by earliest x-fastest index. Optional closing follows
+  filtering and uses dilation then erosion with a physical ball on an
+  orthogonal grid. Ignore neighbours beyond the image for both passes.
+  Radius must be positive and finite with a floored extent at most 16
+  voxels on each axis.
+
+## Spatial sampling
+
+Choose the sform for a positive code, otherwise a positive-code qform,
+following the [NIfTI spatial conventions](https://nipy.org/nibabel/nifti_images.html).
+Reject unknown units, absent transforms, singular axes and nonfinite
+coordinates. Use each image's own units to convert to millimetres. Apply
+the reference affine to destination voxel centres and the inverse source
+affine to the resulting world positions. `resample` requires previously
+aligned images. It cannot establish registration. Nearest interpolation
+rounds halfway upward. Linear interpolation weights eight corners. Outside
+the source centre bounds, use zero, allowing 1e-7 voxel tolerance for
+roundoff. Copy the complete reference geometry to the output.
+
+## Diffusion series
+
+- `Series` holds complete x-fastest frames in sequence. The aggregate
+  sample limit is 134,217,728 including the fourth dimension. Preserve
+  pixdim[4], toffset, and the temporal unit bits on 4D output. `frame`
+  uses zero-based indices and streams past prior frames. It validates the
+  selected frame, leaving the remaining payload and gzip trailer unread.
+  Use `read_series` to validate the whole payload. 3D commands reject 4D input.
+- `series-info --voxel X Y Z` reports samples, population mean, standard
+  deviation and their ratio (tSNR). A zero standard deviation yields
+  undefined tSNR. Unknown timing units stay unknown. `fake --frames N`
+  increments the original seed for each frame with wrapping addition.
+- Optional `--bvals` and `--bvecs` go together. Require one nonnegative
+  finite b-value and three finite vector components per frame, arranged
+  in one and three rows respectively. Cap each sidecar at 4 MiB. Require
+  a vector norm within 0.001 of one, allowing a zero vector at b ≤ 50
+  s/mm². This is a structural check, with no rotation or copying of
+  sidecars. The caller must establish that the gradients are correctly
+  oriented and correspond to the input acquisition.
+- `denoise` uses experimental real-valued local MP-PCA. The method is
+  informed by [Veraart et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC5159209/)
+  and [MRtrix's Exp1 estimator](https://mrtrix.readthedocs.io/en/dev/dwi_preprocessing/denoising.html).
+  Require 4–256 frames, a fitting odd patch width 3–11 (default 5),
+  and more voxels per patch than frames. Advance by half the patch width
+  rounded down, anchoring the final tile at the far edge. Subtract each
+  frame's patch mean, form the temporal sample covariance, and find the
+  largest group of k smallest eigenvalues whose spread is at most
+  4 × mean(group) × sqrt(k / (patch voxel count − 1)). Project onto the
+  remaining eigenvectors and restore the means. Average overlapping
+  estimates equally. The square root of the noise-group mean, averaged
+  over patches, forms the 3D `--noise-only` output. This is a local
+  implementation with its own tiling and centring conventions. Use
+  before any smoothing or interpolation. No magnitude bias correction
+  or motion correction is performed.

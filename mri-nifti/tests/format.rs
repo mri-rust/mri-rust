@@ -62,3 +62,39 @@ fn big_endian_int16_with_scaling() {
         assert!(read(&path).is_err());
     }
 }
+
+#[test]
+fn four_dimensional_order_timing_and_frame_extraction() {
+    use mri_core::{Series, Timing, series_count};
+    use mri_nifti::{read_frame, read_series, write_series};
+    assert!(series_count([32767, 32767, 1, 1]).is_err());
+    assert!(series_count([1, 2, 3, 0]).is_err());
+    let mut series = Series::new([2, 3, 4, 5], (0..120).map(|i| i as f32).collect()).unwrap();
+    series.timing = Timing {
+        step: 1.5,
+        units: 8,
+        offset: 0.25,
+    };
+    series.geometry.affine[2][3] = 5.;
+    assert_eq!(
+        series.signal([1, 2, 3]).unwrap(),
+        [23., 47., 71., 95., 119.]
+    );
+    assert!(series.signal([2, 0, 0]).is_none());
+    assert!(series.volume(usize::MAX).is_none());
+    let dir = tempfile::tempdir().unwrap();
+    for name in ["series.nii", "series.nii.gz"] {
+        let file = dir.path().join(name);
+        write_series(&file, &series).unwrap();
+        assert!(read_series(&file).unwrap() == series);
+        assert!(read(&file).is_err());
+        assert!(read_frame(&file, 5).is_err());
+        for t in [0, 1, 4] {
+            assert!(read_frame(&file, t).unwrap() == series.volume(t).unwrap());
+        }
+        assert!(write_series(&file, &series).is_err());
+        let bytes = fs::read(&file).unwrap();
+        fs::write(&file, &bytes[..bytes.len() - 4]).unwrap();
+        assert!(read_series(&file).is_err());
+    }
+}

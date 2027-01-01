@@ -83,3 +83,22 @@ echo "deb [signed-by=/etc/apt/keyrings/mri.asc] $MRI_APT_URL ./" |
 sudo apt update
 sudo apt install mri
 ```
+
+## Optional N4 backend
+
+On the development branch, `mri bias-correct` runs a local Python
+interpreter with SimpleITK and NumPy. All other commands run in Rust.
+Use a virtual environment and pass its interpreter to `--python`, or
+activate it and use the default `python3`. The command never installs
+packages itself.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install SimpleITK numpy
+mri bias-correct input.nii corrected.nii --mask mask.nii --python .venv/bin/python
+```
+
+On Windows use `.venv\Scripts\python.exe` for both Python paths.
+The backend runs in isolated mode, so packages installed only in the user
+site directory may be invisible. Use a trusted interpreter. The CLI passes
+voxel samples and a mask to the interpreter over local pipes.

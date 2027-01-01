@@ -1,4 +1,6 @@
 //! Three-dimensional MRI volumes and spatial metadata.
+mod series;
+pub use series::{Series, Timing, series_count};
 use std::fmt;
 
 /// The in-memory limit applies to generated volumes and file input alike.
@@ -15,7 +17,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Dimensions => {
-                "expected three positive dimensions up to 32767 and at most 134217728 voxels"
+                "expected positive dimensions up to 32767 and at most 134217728 voxels"
             }
             Self::Length => "voxel count does not match dimensions",
             Self::NonFinite => "intensities and thresholds must be finite",
