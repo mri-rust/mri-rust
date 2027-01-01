@@ -1,0 +1,43 @@
+ITK for Rust
+Copyright 2027 Joel Parker Henderson
+
+Licensed under the Apache License, Version 2.0 (see LICENSE), the same license
+as the Insight Toolkit.
+
+Credit to the Insight Toolkit (ITK)
+-----------------------------------
+
+This project is inspired by the Insight Toolkit (ITK),
+https://itk.org and https://github.com/InsightSoftwareConsortium/ITK.
+Its concepts (images with physical geometry, filters, transforms, metrics,
+optimizers), many of its names, its LPS coordinate convention, and its
+MetaImage and transform file formats come from ITK. The Rust code here was
+written for this project; it is not a translation of ITK's source files.
+
+ITK's own notice reads:
+
+    The copyright of the Insight Toolkit (ITK) is held by:
+        Copyright 1999-2019    Insight Software Consortium
+        Copyright 2020-present NumFOCUS
+    This software is distributed under the Apache 2.0 License.
+
+The U.S. National Library of Medicine created ITK in 1999, and many
+institutions, researchers, and volunteers have built and sustained it since.
+
+If you publish work that relies on ideas from ITK, please cite it:
+
+    McCormick M, Liu X, Jomier J, Marion C, Ibanez L. ITK: enabling
+    reproducible research and open science. Front Neuroinform. 2014;8:13.
+    doi:10.3389/fninf.2014.00013
+
+    Yoo TS, Ackerman MJ, Lorensen WE, Schroeder W, Chalana V, Aylward S,
+    Metaxas D, Whitaker R. Engineering and Algorithm Design for an Image
+    Processing API: A Technical Report on ITK - The Insight Toolkit. In Proc.
+    of Medicine Meets Virtual Reality, IOS Press, 2002, pp 586-592.
+
+No affiliation
+--------------
+
+This is an independent project. It is not affiliated with, sponsored by, or
+endorsed by NumFOCUS, the Insight Software Consortium, Kitware, or the ITK
+developers.

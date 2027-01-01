@@ -14,6 +14,10 @@ use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+const NOTICES: [(&str, &str); 2] = [
+    ("ITK-LICENSE.txt", "packaging/itk/LICENSE.txt"),
+    ("ITK-NOTICE.txt", "packaging/itk/NOTICE.txt"),
+];
 const TARGETS: [(&str, &str); 5] = [
     ("mac_arm", "aarch64-apple-darwin"),
     ("mac_intel", "x86_64-apple-darwin"),
@@ -66,6 +70,9 @@ fn deb(out: &Path, exe: &Path, arch: &str) -> Result {
     )?;
     fs::copy(exe, root.join("usr/bin/mri"))?;
     fs::copy("LICENSE.md", root.join("usr/share/doc/mri/copyright"))?;
+    for (name, source) in NOTICES {
+        fs::copy(source, root.join("usr/share/doc/mri").join(name))?;
+    }
     run(Command::new("dpkg-deb")
         .args(["--root-owner-group", "--build"])
         .arg(root)
@@ -85,7 +92,10 @@ fn package(target_dir: &Path, out: &Path, key: &str) -> Result {
         for (name, path) in [
             ("mri.exe", exe.as_path()),
             ("LICENSE.md", Path::new("LICENSE.md")),
-        ] {
+        ]
+        .into_iter()
+        .chain(NOTICES.map(|(name, source)| (name, Path::new(source))))
+        {
             bundle.start_file(name, SimpleFileOptions::default())?;
             std::io::copy(&mut File::open(path)?, &mut bundle)?;
         }
@@ -95,6 +105,9 @@ fn package(target_dir: &Path, out: &Path, key: &str) -> Result {
         fs::create_dir_all(&tools)?;
         fs::copy(&exe, tools.join("mri.exe"))?;
         fs::copy("LICENSE.md", tools.join("LICENSE.txt"))?;
+        for (name, source) in NOTICES {
+            fs::copy(source, tools.join(name))?;
+        }
         fs::write(
             choco.join("mri.nuspec"),
             template("chocolatey/mri.nuspec.in")?,
@@ -102,7 +115,8 @@ fn package(target_dir: &Path, out: &Path, key: &str) -> Result {
         fs::write(
             tools.join("VERIFICATION.txt"),
             format!(
-                "Extract mri.exe from {}/{name}\nCompare its SHA-256 with {}\n",
+                "Download the official Windows x64 archive from {}/{name}\nVerify the archive SHA-256 against {}/SHA256SUMS.\nExtract mri.exe and run Get-FileHash .\\mri.exe -Algorithm SHA256 on both the extracted and packaged executables.\nExpected SHA-256 for mri.exe: {}\n",
+                base(),
                 base(),
                 digest(&exe)?
             ),
@@ -116,6 +130,9 @@ fn package(target_dir: &Path, out: &Path, key: &str) -> Result {
         tar.sparse(false);
         tar.append_path_with_name(&exe, "mri")?;
         tar.append_path("LICENSE.md")?;
+        for (name, source) in NOTICES {
+            tar.append_path_with_name(source, name)?;
+        }
         tar.into_inner()?.finish()?;
         if key.starts_with("linux") {
             deb(
@@ -241,6 +258,35 @@ fn verify(out: &Path) -> Result {
     Ok(())
 }
 
+fn winget(target: &Path, out: &Path) -> Result {
+    let name = archive("x86_64-pc-windows-gnu");
+    let hash = digest(&out.join(&name))?;
+    let expected = format!("{hash}  {name}");
+    if !fs::read_to_string(out.join("SHA256SUMS"))?
+        .lines()
+        .any(|line| line == expected)
+    {
+        return Err("Windows ZIP does not match release SHA256SUMS".into());
+    }
+    if !zip_entry(&out.join(&name), "mri.exe")?.starts_with(b"MZ") {
+        return Err("missing Windows executable".into());
+    }
+    let dir = target
+        .join("winget")
+        .join("manifests/m/mri-rust/mri")
+        .join(VERSION);
+    fs::create_dir_all(&dir)?;
+    for suffix in ["", ".installer", ".locale.en-US"] {
+        let file = format!("mri-rust.mri{suffix}.yaml");
+        let text = template(&format!("winget/{file}.in"))?
+            .replace("$windows", &name)
+            .replace("$hash", &hash.to_ascii_uppercase());
+        fs::write(dir.join(file), text.replace("\r\n", "\n"))?;
+    }
+    println!("{}", dir.display());
+    Ok(())
+}
+
 fn main() -> Result {
     let target = env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
@@ -256,6 +302,7 @@ fn main() -> Result {
         [cmd, key] if cmd == "package" => package(&target, &out, key),
         [cmd] if cmd == "manifests" => manifests(&out),
         [cmd] if cmd == "verify" => verify(&out),
-        _ => Err("usage: cargo xtask ci | package KEY | manifests | verify | apt-repo | test-apt | publish-pages".into()),
+        [cmd] if cmd == "winget" => winget(&target, &out),
+        _ => Err("usage: cargo xtask ci | package KEY | manifests | verify | winget | apt-repo | test-apt | publish-pages".into()),
     }
 }

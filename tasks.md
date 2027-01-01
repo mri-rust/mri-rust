@@ -18,8 +18,10 @@ The UI exception covers the viewer and documentation site.
   release contents with `cargo xtask`. Use the platform package tools
   for Debian and Chocolatey. See [packaging](packaging/README.md).
 - [x] **Tooling.** Run CI, APT and site publishing from the Rust task runner.
-- [ ] **Release dependency.** Switch the sibling `itk` path to its published
-  version before publishing the next MRI release.
+- [x] **Binary release dependency.** Pin the public Rust `itk` Git revision
+  and include the toolkit's license and notice in each distribution.
+- [ ] **Cargo release dependency.** Switch to the registry version after
+  `itk` reaches crates.io and verify the packaged workspace.
 - [ ] **Cross-platform checks.** Review the resolved feature tree, build
   scripts and linked libraries when dependencies change. Exercise all
   release platforms before tagging. Preserve independent reference data

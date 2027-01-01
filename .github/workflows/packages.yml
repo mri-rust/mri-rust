@@ -43,7 +43,18 @@ jobs:
           fi
           cargo xtask package "$KEY"
       - if: runner.os == 'Windows'
-        run: choco pack target/chocolatey/mri.nuspec --output-directory target/dist
+        name: Pack and test Chocolatey
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          choco pack target/chocolatey/mri.nuspec --output-directory target/dist
+          $version = ([xml](Get-Content -Raw target/chocolatey/mri.nuspec)).package.metadata.version
+          choco install mri --source="$PWD/target/dist" --version="$version" --yes --no-progress
+          if ((mri --version) -ne "mri $version") { throw "Incorrect version" }
+          mri fake --biased --shape 12,13,14 -o biased.nii
+          mri bias-correct biased.nii corrected.nii
+          mri info corrected.nii
+          choco uninstall mri --yes --no-progress
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: package-${{ matrix.key }}
@@ -69,6 +80,7 @@ jobs:
       - run: |
           cargo xtask manifests
           cargo xtask verify
+          cargo xtask winget
           (cd target/dist && sha256sum --check SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

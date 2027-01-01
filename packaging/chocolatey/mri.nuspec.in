@@ -5,12 +5,20 @@
     <version>$version</version>
     <title>MRI Rust</title>
     <authors>MRI Rust contributors</authors>
+    <owners>mri-rust</owners>
     <projectUrl>https://mri-rust.github.io/</projectUrl>
+    <projectSourceUrl>https://github.com/mri-rust/mri-rust</projectSourceUrl>
+    <packageSourceUrl>https://github.com/mri-rust/mri-rust/tree/mri-v$version</packageSourceUrl>
+    <docsUrl>https://github.com/mri-rust/mri-rust/blob/mri-v$version/README.md</docsUrl>
+    <bugTrackerUrl>https://github.com/mri-rust/mri-rust/issues</bugTrackerUrl>
+    <releaseNotes>https://github.com/mri-rust/mri-rust/releases/tag/mri-v$version</releaseNotes>
     <licenseUrl>https://github.com/mri-rust/mri-rust/blob/mri-v$version/LICENSE.md</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <tags>mri nifti imaging cli</tags>
     <summary>Read and write NIfTI volumes from the command line.</summary>
-    <description>Generate synthetic MRI data, inspect voxel statistics, normalize intensities and threshold 3D volumes. Includes the Windows x64 executable.</description>
+    <description>The mri command generates synthetic MRI data, inspects 3D volumes and 4D series, and processes NIfTI images locally. It supports masks, normalization, smoothing, resampling and bias correction.
+
+Run mri fake --help to get started. This package includes the Windows x64 executable. These tools have no clinical validation.</description>
   </metadata>
   <files>
     <file src="tools\**" target="tools" />

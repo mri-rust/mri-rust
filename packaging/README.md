@@ -2,10 +2,12 @@
 
 The workspace version in Cargo.toml determines the tag, artifact names and
 manifest URLs. Update the version and all sibling dependency constraints
-together. Run `cargo xtask ci` and `cargo package --workspace --locked` first.
+together. Run `cargo xtask ci` before a binary release.
 
 ## Cargo
 
+Run `cargo package --workspace --locked` before publishing to crates.io.
+This requires the pinned Rust `itk` dependency to be available on crates.io.
 Publish in dependency order, waiting for the index between packages.
 The wrapper includes a binary that delegates to the CLI library, so
 `cargo install mri` installs a command named `mri`.
@@ -46,11 +48,18 @@ Ruby and dpkg-deb available to check the entire distribution.
 
 ## Distribution after a release
 
+- Run the **Test WinGet release** workflow on the release revision. It checks
+  the Windows archive against SHA256SUMS, generates the three manifests with
+  `cargo xtask winget`, then validates, installs, exercises and removes the
+  portable command on Windows. Submit the tested `winget` artifact to
+  `microsoft/winget-pkgs` under `manifests/m/mri-rust/mri/VERSION/`.
 - Homebrew maintainers copy `mri.rb` to `Formula/mri.rb` in
   `mri-rust/homebrew-tap` and run `brew test mri` after installation.
 - Scoop maintainers copy `mri.json` to `bucket/mri.json` in
   `mri-rust/scoop-bucket`.
-- Submit the tested `.nupkg` to a configured Chocolatey feed.
+- Submit the exact tested `.nupkg` from the GitHub release to Chocolatey
+  Community Repository. The Windows packaging job checks installation,
+  N4 processing and uninstallation before upload.
 - Place the two released Debian packages in `target/dist`. With dpkg-dev
   and GnuPG installed, run `GPG_KEY_ID=FINGERPRINT cargo xtask apt-repo`.
   This prepares a signed flat repository under `target/apt/` and exports

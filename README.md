@@ -14,12 +14,12 @@ mri threshold scaled.nii mask.nii.gz --cutoff 0.5
 ```
 
 Install [mri from crates.io](https://crates.io/crates/mri) with Rust 1.99 or later. Use fresh filenames.
-See [INSTALL.md](INSTALL.md) for Cargo, Homebrew, Chocolatey, Scoop, and APT.
+See [INSTALL.md](INSTALL.md) for Cargo, Homebrew, WinGet, Chocolatey, Scoop, and APT.
 
 ## Processing on the development branch
 
-The following commands are new since crates.io 0.1.0. This branch uses
-the [sibling itk checkout](INSTALL.md#from-the-checkout) for N4. Build with
+The following commands are new since crates.io 0.1.0. Cargo fetches the
+[Rust itk dependency](https://github.com/itk-rust/itk-rust) for N4. Build with
 `cargo build --release --locked -p mri` and use the resulting binary.
 The example compares two thresholds on the same synthetic image.
 

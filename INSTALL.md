@@ -12,8 +12,7 @@ mri fake --help
 
 ## Directly from GitHub
 
-The public main branch predates this local Rust N4 integration. To build
-the public version, run
+To build the current main branch, run
 
 ```sh
 cargo install --locked --git https://github.com/mri-rust/mri-rust.git mri
@@ -22,10 +21,9 @@ mri fake --help
 
 ## From the checkout
 
-Use Rust 1.99 or newer. While `itk` is unpublished, this development branch
-requires the sibling Rust workspace at `../../itk-rust/itk-rust` relative
-to the MRI workspace root. The dependency uses only `itk` and `itk-core`.
-Run in the directory containing the MRI workspace Cargo.toml.
+Use Rust 1.99 or newer. Cargo fetches a pinned public revision of the
+Rust `itk` and `itk-core` crates. Run in the directory containing the MRI
+workspace Cargo.toml.
 
 ```sh
 cargo install --locked --path mri
@@ -39,12 +37,14 @@ The standalone CLI crate can also be installed with
 
 ## Package channels
 
-Cargo is available now. The other channels require a separate package
-release and the repository or feed setup described below.
+Cargo is available now. WinGet and Chocolatey commands require approval
+of the respective community submissions. For direct downloads see the
+[GitHub releases](https://github.com/mri-rust/mri-rust/releases).
 
 | Channel | One-time setup or prerequisite | Install |
 | --- | --- | --- |
 | Cargo | Rust 1.99 or newer | `cargo install mri` |
+| WinGet | After community approval, Windows x64 | `winget install --id mri-rust.mri --exact` |
 | Homebrew | After the formula is published, run `brew tap mri-rust/tap` | `brew install mri` |
 | Chocolatey | Use a feed containing the approved package, or add the local feed below | `choco install mri` |
 | Scoop | After the bucket is published, run `scoop bucket add mri-rust https://github.com/mri-rust/scoop-bucket` | `scoop install mri` |
@@ -90,7 +90,7 @@ sudo apt install mri
 
 ## N4 bias correction
 
-The development version runs N4 in process using Rust. The CLI includes
+Version 0.2.0 runs N4 in process using Rust. The CLI includes
 the estimator and requires no additional interpreter or image libraries.
 
 ```sh

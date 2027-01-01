@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: mri-rust.mri
+PackageVersion: $version
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: mri.exe
+  PortableCommandAlias: mri
+Commands:
+- mri
+Installers:
+- Architecture: x64
+  InstallerUrl: $base/$windows
+  InstallerSha256: $hash
+ManifestType: installer
+ManifestVersion: 1.28.0

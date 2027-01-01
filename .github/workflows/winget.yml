@@ -1,0 +1,57 @@
+name: Test WinGet release
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: stable
+      - name: Generate the manifest from the published ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages.Where({$_.name -eq 'mri'}).version
+          gh release download "mri-v$version" --pattern '*.zip' --pattern SHA256SUMS --dir target/dist
+          $dir = cargo xtask winget
+          "MANIFEST=$dir" >> $env:GITHUB_ENV
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Update WinGet for the 1.28 manifest schema
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          gh release download --repo microsoft/winget-cli --dir client --pattern '*.msixbundle' --pattern DesktopAppInstaller_Dependencies.zip
+          if ($LASTEXITCODE -ne 0) { throw "WinGet download failed" }
+          Expand-Archive client/DesktopAppInstaller_Dependencies.zip client/dependencies
+          Add-AppxPackage -Path (Get-Item client/*.msixbundle).FullName -DependencyPath (Get-ChildItem client/dependencies/x64/*.appx).FullName -ForceApplicationShutdown
+          winget --version
+      - name: Validate, install, run and uninstall
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          winget validate --manifest "$env:MANIFEST" --disable-interactivity
+          winget settings --enable LocalManifestFiles
+          winget install --manifest "$env:MANIFEST" --disable-interactivity --accept-package-agreements --accept-source-agreements
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          $exe = (Get-Command mri).Source
+          if ((mri --version) -ne "mri $env:VERSION") { throw "Incorrect version" }
+          mri fake --shape 8,9,10 -o synthetic.nii.gz
+          mri info synthetic.nii.gz
+          winget uninstall --manifest "$env:MANIFEST" --disable-interactivity --accept-source-agreements
+          if (Test-Path $exe) { throw "Executable still installed" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: winget
+          path: target/winget/
+          if-no-files-found: error

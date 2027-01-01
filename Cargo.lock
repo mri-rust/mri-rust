@@ -327,6 +327,7 @@ checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 [[package]]
 name = "itk"
 version = "0.1.0"
+source = "git+https://github.com/itk-rust/itk-rust.git?rev=309489a2c769cba4c3c4240ac423211c2ab9eed0#309489a2c769cba4c3c4240ac423211c2ab9eed0"
 dependencies = [
  "itk-core",
 ]
@@ -334,6 +335,7 @@ dependencies = [
 [[package]]
 name = "itk-core"
 version = "0.1.0"
+source = "git+https://github.com/itk-rust/itk-rust.git?rev=309489a2c769cba4c3c4240ac423211c2ab9eed0#309489a2c769cba4c3c4240ac423211c2ab9eed0"
 
 [[package]]
 name = "itoa"
@@ -381,7 +383,7 @@ dependencies = [
 
 [[package]]
 name = "mri"
-version = "0.2.0-dev.1"
+version = "0.2.0"
 dependencies = [
  "mri-cli",
  "mri-core",
@@ -392,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "mri-cli"
-version = "0.2.0-dev.1"
+version = "0.2.0"
 dependencies = [
  "clap",
  "mri-core",
@@ -404,18 +406,18 @@ dependencies = [
 
 [[package]]
 name = "mri-core"
-version = "0.2.0-dev.1"
+version = "0.2.0"
 
 [[package]]
 name = "mri-fake"
-version = "0.2.0-dev.1"
+version = "0.2.0"
 dependencies = [
  "mri-core",
 ]
 
 [[package]]
 name = "mri-nifti"
-version = "0.2.0-dev.1"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "mri-core",
@@ -426,7 +428,7 @@ dependencies = [
 
 [[package]]
 name = "mri-process"
-version = "0.2.0-dev.1"
+version = "0.2.0"
 dependencies = [
  "itk",
  "mri-core",
@@ -871,7 +873,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.2.0-dev.1"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "serde_json",

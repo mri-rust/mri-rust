@@ -13,4 +13,4 @@ keywords = ["mri", "nifti", "neuroimaging"]
 workspace = true
 
 [dependencies]
-mri-core = { version = "0.2.0-dev.1", path = "../mri-core" }
+mri-core = { version = "0.2.0", path = "../mri-core" }
