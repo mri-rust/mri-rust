@@ -57,7 +57,8 @@ coverage and remaining work.
   deterministic uniform noise. The default shape is 128 × 128 × 64 with
   1 mm spacing, seed zero and output `phantom.nii.gz`. No external data
   or random device is needed to generate the values.
-- CLI status codes are 0 for success or help, 1 for execution failures,
+- Running `mri` without arguments prints the same help as `mri --help`.
+  CLI status codes are 0 for success or help, 1 for execution failures,
   and 2 for argument parsing errors. `info` prints dimensions, spacing, minimum,
   maximum, and mean to standard output. File-writing commands are quiet
   on success unless the caller requests a report. Errors go to standard error.

@@ -210,6 +210,11 @@ fn execute(command: Command) -> Result<()> {
 
 /// Run the command with process arguments. Runtime failures return status 1.
 pub fn run() -> ExitCode {
+    // A first launch from a package manager has no arguments. Show the
+    // same help as an explicit request and preserve all parse errors.
+    if std::env::args_os().len() == 1 {
+        Args::parse_from(["mri", "--help"]);
+    }
     match execute(Args::parse().command) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

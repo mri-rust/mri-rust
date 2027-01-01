@@ -1,6 +1,22 @@
 use std::process::Command;
 
 #[test]
+fn first_launch_prints_help_and_invalid_commands_still_fail() {
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_mri-cli"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let first = run(&[]);
+    assert!(first.status.success());
+    assert!(first.stderr.is_empty());
+    assert!(!first.stdout.is_empty());
+    assert_eq!(first.stdout, run(&["--help"]).stdout);
+    assert_eq!(run(&["unknown-command"]).status.code(), Some(2));
+}
+
+#[test]
 fn synthetic_pipeline() {
     let dir = tempfile::tempdir().unwrap();
     let run = |args: &[&str], success: bool| {
