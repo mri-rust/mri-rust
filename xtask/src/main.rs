@@ -111,6 +111,9 @@ fn package(target_dir: &Path, out: &Path, key: &str) -> Result {
         let exe = release.join("mri");
         let gzip = GzEncoder::new(File::create(out.join(name))?, Compression::default());
         let mut tar = tar::Builder::new(gzip);
+        // Linkers can leave holes in an ELF executable. A GNU sparse
+        // entry is not portable to all package-manager tar readers.
+        tar.sparse(false);
         tar.append_path_with_name(&exe, "mri")?;
         tar.append_path("LICENSE.md")?;
         tar.into_inner()?.finish()?;
