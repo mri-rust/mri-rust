@@ -19,9 +19,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
-        with:
-          python-version: '3.13'
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: stable
@@ -44,7 +41,7 @@ jobs:
             "$command" fake --shape 4,5,6
             "$command" info phantom.nii.gz
           fi
-          python bin/package "$KEY"
+          cargo xtask package "$KEY"
       - if: runner.os == 'Windows'
         run: choco pack target/chocolatey/mri.nuspec --output-directory target/dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -66,10 +63,12 @@ jobs:
           pattern: package-*
           merge-multiple: true
           path: target/dist
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: stable
       - run: |
-          bin/package manifests
-          bin/test-packages
-          python3 -m json.tool target/dist/mri.json
+          cargo xtask manifests
+          cargo xtask verify
           (cd target/dist && sha256sum --check SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

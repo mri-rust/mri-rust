@@ -2,7 +2,7 @@
 
 The workspace version in Cargo.toml determines the tag, artifact names and
 manifest URLs. Update the version and all sibling dependency constraints
-together. Run `bin/ci` and `cargo package --workspace --locked` first.
+together. Run `cargo xtask ci` and `cargo package --workspace --locked` first.
 
 ## Cargo
 
@@ -22,9 +22,9 @@ Dispatch the Packages workflow manually to obtain a test artifact. Pushing
 a matching tag such as `mri-v0.1.0` builds the same packages and creates a
 GitHub release. The workflow does not publish to other registries.
 
-For local builds use Python 3.11+ and the corresponding Rust toolchain and
+For local builds use the corresponding Rust toolchain and
 linker for each target. Run `cargo build --release --locked -p mri --target TARGET`
-and then `bin/package KEY` on each builder. Linux packaging needs dpkg-deb.
+and then `cargo xtask package KEY` on each builder. Linux packaging needs dpkg-deb.
 Use musl-tools on native Linux or cargo-zigbuild for cross compilation.
 
 | KEY | TARGET |
@@ -39,9 +39,10 @@ Run `choco pack target/chocolatey/mri.nuspec --output-directory target/dist`
 on Windows. The package embeds mri.exe for automatic shimming. Alternatively,
 `dotnet pack target/chocolatey/mri.nuspec --output target/dist` works with
 .NET 11. Collect all outputs under a clean `target/dist/`, then run
-`bin/package manifests`. This calculates actual SHA-256 digests and writes
+`cargo xtask manifests`. This calculates actual SHA-256 digests and writes
 the formula, Scoop manifest and SHA256SUMS. Never regenerate the archives
-after producing the manifests for a release.
+after producing the manifests for a release. Run `cargo xtask verify` with
+Ruby and dpkg-deb available to check the entire distribution.
 
 ## Distribution after a release
 
@@ -50,12 +51,12 @@ after producing the manifests for a release.
 - Scoop maintainers copy `mri.json` to `bucket/mri.json` in
   `mri-rust/scoop-bucket`.
 - Submit the tested `.nupkg` to a configured Chocolatey feed.
-- Place the two released Debian packages in `target/dist`. With dpkg-dev,
-  shasum and GnuPG installed, run `GPG_KEY_ID=FINGERPRINT bin/apt-repo`.
+- Place the two released Debian packages in `target/dist`. With dpkg-dev
+  and GnuPG installed, run `GPG_KEY_ID=FINGERPRINT cargo xtask apt-repo`.
   This prepares a signed flat repository under `target/apt/` and exports
   the public key only. Host that directory over HTTPS and publish the
   fingerprint independently. For an isolated installation test use
-  `bin/test-apt` with Podman. Its temporary signing identity and
+  `cargo xtask test-apt` with Podman. Its temporary signing identity and
   `target/apt-test/` output are for tests only.
 
 See [INSTALL.md](../INSTALL.md) for end-user setup.

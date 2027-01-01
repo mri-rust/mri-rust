@@ -17,12 +17,7 @@ following gaps, in recommended order of work.
    Keep Rust's input checks, mask selection, geometry and `correct_bias`.
    Expose `n4_field(image: &Volume, mask: Option<&Volume>)` returning
    `Result<Volume, ProcessError>`. Preserve `--mask` and `--field-only`.
-   - First test the [sitk Rust crate](https://docs.rs/sitk/latest/sitk/)
-     and its [N4 filter](https://docs.rs/sitk/latest/src/sitk/filters/n4_bias_field.rs.html).
-     Verify licensing, pure Rust dependencies, supported targets, memory
-     use and access to the full log field, including outside the mask.
-     A corrected image alone cannot recover gains at zero-valued voxels.
-   - If unsuitable, implement [N4](https://pmc.ncbi.nlm.nih.gov/articles/PMC3071855/)
+   - Use the [itk workspace](https://github.com/itk-rust/itk-rust) and implement [N4](https://pmc.ncbi.nlm.nih.gov/articles/PMC3071855/)
      in Rust using masked log intensities, histogram sharpening, multilevel
      cubic B-spline fitting of residuals, convergence checks and full-grid
      gain evaluation. Test anisotropic spacing and bound working memory.
@@ -33,7 +28,7 @@ following gaps, in recommended order of work.
      by the exported field reproduces the corrected image.
    - Remove `n4.py`, subprocess I/O, the direct `bytemuck` dependency used
      for buffer transfer, `--python`, interpreter errors and setup instructions.
-3. [ ] **Move distribution tooling to a Rust `xtask`** (medium). Replace
+3. [x] **Move distribution tooling to a Rust `xtask`** (medium). Replace
    `bin/package`, `bin/test-packages`, Python setup and JSON validation in
    `.github/workflows/packages.yml`. Test archive contents, executable bits,
    checksums, manifest URLs and native package metadata on release targets.
@@ -56,7 +51,7 @@ another, as illustrated by this [comparison across MRI protocols](https://pmc.nc
 
 ### Implemented on main after 0.1.0
 
-Use `bin/ci` for Rust tests and `uv run --with nibabel --with scipy python bin/test-processing` for the independent comparisons.
+Use `cargo xtask ci` for Rust tests and `uv run --with nibabel --with scipy python bin/test-processing` for the independent comparisons.
 
 - [x] **Region statistics.** A large background can dominate an average.
   Add voxel count, range, mean and population standard deviation for the

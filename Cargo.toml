@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["mri", "mri-core", "mri-nifti", "mri-process", "mri-fake", "mri-cli"]
+members = ["mri", "mri-core", "mri-nifti", "mri-process", "mri-fake", "mri-cli", "xtask"]
 
 [workspace.package]
 version = "0.2.0-dev.1"

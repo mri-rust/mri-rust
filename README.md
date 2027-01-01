@@ -135,7 +135,7 @@ tools do not anonymize images and have no clinical validation.
 
 ## Development
 
-- `bin/ci` runs formatting, Clippy, unit, integration, and documentation tests and checks each feature separately.
+- `cargo xtask ci` runs formatting, Clippy, unit, integration, and documentation tests and checks each feature separately.
 - `uv run --with nibabel python bin/test-nibabel` checks scaling and orientation with an independent reader.
 - `uv run --with nibabel --with scipy python bin/test-processing` checks processing on synthetic images.
 - `uv run --python 3.13 --with nibabel --with scipy --with SimpleITK python bin/test-advanced` checks N4, masks, resampling, frame timing and MP-PCA.
