@@ -1,7 +1,9 @@
 # MRI Rust
 
-Read, write, and process 3D magnetic resonance images in Rust. Start with a
-synthetic phantom and inspect the result in the [interactive documentation](https://mri-rust.github.io/).
+Read, write, and process magnetic resonance images in Rust. Explore the
+[synthetic phantom](https://mri-rust.github.io/#viewer) in linked axial,
+coronal, and sagittal views. Select a voxel to see its original intensity
+and the CLI commands for exporting the same slices.
 
 ```sh
 cargo install mri

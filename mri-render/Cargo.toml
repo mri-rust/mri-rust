@@ -16,3 +16,6 @@ workspace = true
 mri-core = { version = "0.3.0-dev.1", path = "../mri-core" }
 mri-process = { version = "0.3.0-dev.1", path = "../mri-process" }
 png = "0.18"
+
+[dev-dependencies]
+mri-fake = { version = "0.3.0-dev.1", path = "../mri-fake" }

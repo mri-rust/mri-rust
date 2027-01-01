@@ -219,6 +219,28 @@ Write to a temporary file and refuse to replace an existing output.
   foreground pixels, rounding halves up. Leave other pixels grayscale.
   Resample labels explicitly with nearest neighbours when needed.
 
+## Linked documentation viewer
+
+- The website displays the 128 × 128 × 41 seed-42 phantom. It accepts
+  no file uploads. The fixture has an identity sform and unit spacing in
+  millimetres, so the zero-based indices also give the RAS coordinates.
+  This shortcut applies only to the bundled fixture.
+- Run `cargo run --locked -p mri-render --example preview` to regenerate
+  `phantom.bin`. Each voxel takes four bytes in x-fastest order. The
+  first byte holds the grayscale display value for a 0–100 window. The
+  second holds 0 or 255 from normalization followed by a 0.5 threshold.
+  The final two hold the original intensity rounded to hundredths as a
+  little-endian unsigned integer. The viewer rejects other buffer lengths.
+- Use the anatomical screen directions in the PNG specification. The
+  three panels share one voxel, zoom level and mask setting. The readout
+  retains the original intensity in mask mode. The CLI examples follow
+  the selected slices and display layer. Zoom and crosshairs affect only
+  the browser presentation.
+- Click, tap or drag to select a point. Arrow keys move in the focused
+  plane, Page Up and Page Down change slices, and Enter centres that
+  plane. Sliders support Home and End. Keep coordinates in bounds at
+  every zoom level. Reset returns to voxel (64, 64, 20), 1× and grayscale.
+
 ## Spatial sampling
 
 Choose the sform for a positive code, otherwise a positive-code qform,

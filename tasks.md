@@ -131,10 +131,10 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
 
 ### Next — compare images and masks
 
-- [ ] **Linked views** (website and `mri-render`, medium).
-  Expand the existing synthetic preview to axial, coronal, and sagittal
-  views sharing one voxel selection. Show voxel indices, coordinates, and
-  intensity. Test keyboard navigation, zoom, edge slices, and small screens.
+- [x] **Linked views** (website and `mri-render`).
+  The synthetic preview links axial, coronal, and sagittal crosshairs,
+  voxel and RAS coordinates, original intensity, mask display and CLI
+  examples. Browser tests cover keyboard, zoom, edge slices and touch.
 - [x] **Mask alignment** (`mri-process`, `mri-render`, `mri-cli`).
   `snapshot --mask` rejects mismatched grids and nonbinary masks.
   Tests explicitly resample a translated mask with nearest neighbours
