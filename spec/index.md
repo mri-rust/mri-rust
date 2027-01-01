@@ -11,11 +11,15 @@ use native library bindings or compile bundled non-Rust code. Keep
 `unsafe_code = "forbid"` in workspace crates.
 
 The Rust toolchain, platform linker and ordinary OS services used through
-Rust APIs are platform infrastructure. CI configuration, package-manager
-manifests and the separately specified SvelteKit documentation site may use
-their required formats. Keep MRI algorithms and project tooling in Rust.
+Rust APIs are platform infrastructure. CI configuration and package-manager
+manifests may use their required formats.
 
-If a feature appears to need another language, assess the need **before
+Viewer UI/UX and the documentation site may use **SvelteKit 3**,
+**TypeScript 7.1** and **LilyDesignSystem**. This exception covers
+presentation and interaction, including image display, navigation and
+controls. MRI file I/O and processing algorithms remain pure Rust.
+
+If a feature outside this exception needs another language, assess it **before
 adoption**. Record the missing capability, affected targets, existing
 pure Rust options and their limitations in [tasks.md](../tasks.md).
 Recommend a Rust rewrite with its API, dependencies, effort, risks and
