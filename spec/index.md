@@ -1,5 +1,35 @@
 # MRI volume and CLI behavior
 
+## Pure Rust requirement
+
+All MRI crates, CLI commands, examples, tests, benchmarks, build scripts
+and project-owned packaging and release logic must be **pure Rust**.
+No Python, C, C++ or other implementation languages. This applies to
+optional features and transitive dependencies on every supported target.
+Do not embed interpreters, invoke foreign implementations as subprocesses,
+use native library bindings or compile bundled non-Rust code. Keep
+`unsafe_code = "forbid"` in workspace crates.
+
+The Rust toolchain, platform linker and ordinary OS services used through
+Rust APIs are platform infrastructure. CI configuration, package-manager
+manifests and the separately specified SvelteKit documentation site may use
+their required formats. Keep MRI algorithms and project tooling in Rust.
+
+If a feature appears to need another language, assess the need **before
+adoption**. Record the missing capability, affected targets, existing
+pure Rust options and their limitations in [tasks.md](../tasks.md).
+Recommend a Rust rewrite with its API, dependencies, effort, risks and
+acceptance tests. Defer the feature if no pure Rust solution is ready.
+An assessment does not authorize a non-Rust fallback.
+
+Verify compliance by reviewing the resolved dependency features, build
+scripts and native linkage for each target. Exercise builds, tests,
+commands and package generation without Python or a native MRI backend.
+The [migration checklist](../tasks.md#pure-rust-migration) tracks existing
+violations, including the current N4 adapter.
+
+## Volume and command conventions
+
 - A Volume is a 3D grid. A Series adds a fourth axis of 3D frames. Both use float32 intensities. Each
   dimension is in 1–32767, with a total limit of 134,217,728 voxels.
   Values are stored at `x + width * (y + height * z)`. Indexing starts at zero.
@@ -68,15 +98,15 @@
 - `fake --biased` creates a uniform ellipsoid of intensity 100 before
   multiplication by exp(0.35x − 0.15y + 0.1z²), evaluated at voxel centres
   normalized to the interval [−1, 1] on each axis. Background is zero.
-- `bias-correct` runs [SimpleITK N4](https://simpleitk.readthedocs.io/en/master/link_N4BiasFieldCorrection_docs.html)
-  with iteration limits 30, 20 and 10 on the full input grid. Fit on
+- `bias-correct` must estimate the [N4 bias field](https://pmc.ncbi.nlm.nih.gov/articles/PMC3071855/)
+  in process with pure Rust. Use iteration limits 30, 20 and 10 on the
+  full input grid. Fit on
   positive intensities or an explicit matching binary mask containing
   only positive samples. Reject empty regions, nonfinite intensities,
   singleton axes and invalid spacing. Use the same physical axis lengths
-  as smoothing. An isolated local interpreter receives a float32 image
-  and uint8 mask through stdin. It returns the exponential of the fitted
-  log field as float32. Reject a failed process, incorrect length or
-  nonpositive or nonfinite gain. Divide the entire image by this field,
+  as smoothing. Exponentiate the fitted log field on the original grid
+  to obtain float32 gains. Reject nonpositive or nonfinite gains.
+  Divide the entire image by this field,
   or save the field with `--field-only`. N4 does not fix absolute scaling.
 - `clean-mask` accepts binary input. It filters face-connected foreground
   components by minimum voxel count and optionally keeps just the largest,

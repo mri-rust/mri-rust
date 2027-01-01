@@ -1,5 +1,51 @@
 # MRI Rust tasks
 
+## Pure Rust migration
+
+The [pure Rust requirement](spec/index.md#pure-rust-requirement) applies
+to new work immediately. The current development branch still has the
+following gaps, in recommended order of work.
+
+1. [ ] **Capture reference tests in Rust** (medium). Port the cases in
+   `bin/test-nibabel`, `bin/test-processing` and `bin/test-advanced` to
+   Cargo integration tests. Preserve small independent fixtures, expected
+   values, provenance and tolerances. Check NIfTI scaling and orientation,
+   masked statistics, smoothing, masks, resampling, timing and denoising.
+   Avoid generating expected values with the implementation under test.
+2. [ ] **Replace the N4 estimator in `mri-process`** (medium for integration,
+   large for a new implementation). Only `bias-correct` launches Python.
+   Keep Rust's input checks, mask selection, geometry and `correct_bias`.
+   Expose `n4_field(image: &Volume, mask: Option<&Volume>)` returning
+   `Result<Volume, ProcessError>`. Preserve `--mask` and `--field-only`.
+   - First test the [sitk Rust crate](https://docs.rs/sitk/latest/sitk/)
+     and its [N4 filter](https://docs.rs/sitk/latest/src/sitk/filters/n4_bias_field.rs.html).
+     Verify licensing, pure Rust dependencies, supported targets, memory
+     use and access to the full log field, including outside the mask.
+     A corrected image alone cannot recover gains at zero-valued voxels.
+   - If unsuitable, implement [N4](https://pmc.ncbi.nlm.nih.gov/articles/PMC3071855/)
+     in Rust using masked log intensities, histogram sharpening, multilevel
+     cubic B-spline fitting of residuals, convergence checks and full-grid
+     gain evaluation. Test anisotropic spacing and bound working memory.
+   - On the existing 40³ biased phantom, require foreground coefficient
+     of variation to fall by more than half and background to stay zero.
+     On the two-region fixture require a corrected ratio within 0.08 of
+     1.6. Compare known gains up to global scale and check that division
+     by the exported field reproduces the corrected image.
+   - Remove `n4.py`, subprocess I/O, the direct `bytemuck` dependency used
+     for buffer transfer, `--python`, interpreter errors and setup instructions.
+3. [ ] **Move distribution tooling to a Rust `xtask`** (medium). Replace
+   `bin/package`, `bin/test-packages`, Python setup and JSON validation in
+   `.github/workflows/packages.yml`. Test archive contents, executable bits,
+   checksums, manifest URLs and native package metadata on release targets.
+   Move shell logic in `bin/ci`, `bin/apt-repo`, `bin/test-apt` and
+   `bin/publish-pages` into Rust. Keep platform commands and CI entry
+   points limited to invoking the toolchain and distribution services.
+4. [ ] **Verify across platforms** (small initial audit, ongoing). Review
+   `cargo tree --locked --workspace --all-features --target all -e features`,
+   including build dependencies. Check build scripts and linked libraries
+   separately. Run CLI smoke tests including N4, integration tests and
+   packaging on Linux, macOS and Windows without Python or C/C++ backends.
+
 ## MRI processing assessment, 2026-12-31
 
 **Recommendation.** Build a reproducible 3D intensity and mask workflow first.
