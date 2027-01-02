@@ -252,7 +252,7 @@ fn flair(input: &mut impl Read) -> Result<Vec<u8>> {
 }
 
 // The comparison is limited to the eight bundled synthetic measurements.
-// Each bit selects a delay to withhold from the common intensity scale fit.
+// Each bit selects a delay to withhold. Zero tests each delay in turn.
 fn compare_flair(input: &mut impl Read) -> Result<Vec<u8>> {
     let [percent, bits] = read(input)?;
     if !(50..=100).contains(&percent) {
@@ -260,8 +260,8 @@ fn compare_flair(input: &mut impl Read) -> Result<Vec<u8>> {
     }
     let table = include_str!("flair.tsv");
     let data = mri_flair::Measurement::parse_table(table)?;
-    if data.len() != 8 {
-        return Err("expected eight measurements".into());
+    if data.len() != 8 || data.windows(2).any(|pair| pair[0].ti_ms >= pair[1].ti_ms) {
+        return Err("expected eight increasing delays".into());
     }
     let held: Vec<_> = data
         .iter()
@@ -277,9 +277,26 @@ fn compare_flair(input: &mut impl Read) -> Result<Vec<u8>> {
         t2_ms,
         inversion_factor: f64::from(percent) / 100.,
     };
-    let result = model.compare(&data, &held)?;
-    let rows: Vec<_> = result
-        .samples
+    let (samples, mut report) = if bits == 0 {
+        let r = model.leave_one_ti_out(&data)?;
+        // The demo has one row per TI in the same order as the folds.
+        let scales: Vec<_> = r.folds.iter().map(|fold| fold.scale).collect();
+        (
+            r.samples,
+            json!({
+                "scales":scales, "bias":r.held_out.bias, "mae":r.held_out.mae, "test":r.held_out.rmse
+            }),
+        )
+    } else {
+        let r = model.compare(&data, &held)?;
+        (
+            r.samples,
+            json!({
+                "scale":r.scale, "fit":r.calibration.rmse, "test":r.held_out.rmse, "held":held
+            }),
+        )
+    };
+    report["rows"] = samples
         .iter()
         .map(|p| {
             json!({
@@ -288,10 +305,8 @@ fn compare_flair(input: &mut impl Read) -> Result<Vec<u8>> {
             })
         })
         .collect();
-    Ok(serde_json::to_vec(&json!({
-        "rows":rows, "scale":result.scale, "fit":result.calibration.rmse,
-        "test":result.held_out.rmse, "held":held, "table":table
-    }))?)
+    report["table"] = json!(table);
+    Ok(serde_json::to_vec(&report)?)
 }
 
 fn main() -> io::Result<()> {

@@ -10,6 +10,7 @@ Use `mri::flair::Sequence` to simulate ideal or partial inversion recovery
 from quantitative T1 and T2 maps and optional proton density.
 Use `mri::flair::PhantomModel::compare` to check predicted magnitudes
 against measurements at inversion times excluded from the scale fit.
+Use `PhantomModel::leave_one_ti_out` to test each distinct time in turn.
 
 ```rust
 fn main() -> mri::nifti::Result<()> {

@@ -53,6 +53,11 @@ fn main() -> Result<(), mri_flair::Error> {
     let result = model.compare(&data, &[2000.])?;
     assert_eq!(result.calibration.count, 2);
     assert_eq!(result.held_out.count, 1);
+    let cv = model.leave_one_ti_out(&data)?;
+    assert_eq!(cv.folds.len(), 3);
+    assert_eq!(cv.held_out.count, data.len());
+    assert_eq!(cv.folds[1].ti_ms, 2000.);
+    assert_eq!(cv.folds[1].scale, result.scale);
     Ok(())
 }
 ```
@@ -61,7 +66,9 @@ Supply measurements from the same compartment at different inversion
 times. The fit estimates one common scale, absorbing gain and density.
 The input T1, T2, repetition time, echo time and inversion factor stay
 fixed. Each `Prediction` gives the scaled magnitude and residual in the
-observed units. See [phantom comparisons](https://github.com/mri-rust/mri-rust/blob/main/spec/index.md#phantom-comparisons).
+observed units. For `leave_one_ti_out`, each fold fits the scale without
+any repeats of the tested delay. Folds are sorted by TI. Predictions
+retain the input order. See [phantom comparisons](https://github.com/mri-rust/mri-rust/blob/main/spec/index.md#phantom-comparisons).
 
 For research simulation only. Ordinary weighted scans do not provide
 quantitative relaxation times. See the [model, sources and limits](https://github.com/mri-rust/mri-rust/blob/main/spec/index.md#flair-simulation)

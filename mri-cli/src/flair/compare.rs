@@ -8,7 +8,12 @@ use std::{fs::File, io::Read, path::PathBuf};
 
 #[derive(Args)]
 #[command(
-    after_help = "Supply a table or magnitude images of one homogeneous compartment with a common intensity scale. All repeats at held-out TIs are excluded from the fit. Residual = observed minus predicted.\n\nExamples\n  mri flair compare --table measurements.tsv --hold-out-ms 2000 --t1-ms 4000 --t2-ms 2000\n  mri flair compare series.nii.gz --mask fluid.nii.gz --ti-ms 500,2000,3500 --hold-out-ms 2000 --t1-ms 4000 --t2-ms 2000"
+    group = clap::ArgGroup::new("evaluation").required(true).args(["hold_out_ms", "leave_one_ti_out"]),
+    after_help = "Supply a table or magnitude images of one homogeneous compartment with a common intensity scale. All repeats at held-out TIs are excluded from the fit. Residual = observed minus predicted.
+
+Examples
+  mri flair compare --table measurements.tsv --leave-one-ti-out --t1-ms 4000 --t2-ms 2000
+  mri flair compare series.nii.gz --mask fluid.nii.gz --ti-ms 500,2000,3500 --hold-out-ms 2000 --t1-ms 4000 --t2-ms 2000"
 )]
 pub(crate) struct Compare {
     /// One or more 3-D or 4-D NIfTI files in measurement order
@@ -24,8 +29,11 @@ pub(crate) struct Compare {
     #[arg(long, value_delimiter = ',', requires = "images")]
     ti_ms: Vec<f64>,
     /// Comma-separated TIs reserved for evaluation
-    #[arg(long, required = true, value_delimiter = ',')]
+    #[arg(long, value_delimiter = ',')]
     hold_out_ms: Vec<f64>,
+    /// Test each distinct TI in turn, excluding all repeats of that TI from its fit
+    #[arg(long)]
+    leave_one_ti_out: bool,
     /// Known phantom T1 in milliseconds
     #[arg(long)]
     t1_ms: f64,
@@ -100,9 +108,27 @@ impl Compare {
             te_ms: self.model.te(),
             inversion_factor: self.model.factor(),
         };
-        let report = model.compare(&data, &self.hold_out_ms)?;
-        let samples: Vec<_> = report
-            .samples
+        let mut report = json!({
+            "model":model_name(model.inversion_factor), "inversion_factor":model.inversion_factor,
+            "t1_ms":model.t1_ms,"t2_ms":model.t2_ms,"tr_ms":model.tr_ms,"te_ms":model.te_ms,
+            "mask_voxels":voxels
+        });
+        let (samples, held_out, null_ti_ms) = if self.leave_one_ti_out {
+            let r = model.leave_one_ti_out(&data)?;
+            report["method"] = json!("leave_one_ti_out");
+            report["folds"] = r.folds.iter().map(|fold| {
+                json!({"ti_ms":fold.ti_ms, "scale":fold.scale, "held_out":metrics(fold.held_out)})
+            }).collect();
+            (r.samples, r.held_out, r.null_ti_ms)
+        } else {
+            let r = model.compare(&data, &self.hold_out_ms)?;
+            report["scale"] = json!(r.scale);
+            report["calibration"] = metrics(r.calibration);
+            (r.samples, r.held_out, r.null_ti_ms)
+        };
+        report["null_ti_ms"] = json!(null_ti_ms);
+        report["held_out"] = metrics(held_out);
+        report["samples"] = samples
             .iter()
             .enumerate()
             .map(|(index, p)| {
@@ -112,12 +138,6 @@ impl Compare {
                 })
             })
             .collect();
-        print_json(json!({
-            "model":model_name(model.inversion_factor), "inversion_factor":model.inversion_factor,
-            "t1_ms":model.t1_ms,"t2_ms":model.t2_ms,"tr_ms":model.tr_ms,"te_ms":model.te_ms,
-            "scale":report.scale, "null_ti_ms":report.null_ti_ms, "mask_voxels":voxels,
-            "calibration":metrics(report.calibration), "held_out":metrics(report.held_out),
-            "samples":samples
-        }))
+        print_json(report)
     }
 }

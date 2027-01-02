@@ -107,6 +107,10 @@ and known phantoms. No clinical performance is implied.
   scale from calibration delays only and report residuals at held-out
   delays. Check repeat isolation, analytic values, input integrity and
   offline agreement between the browser example and the CLI.
+- [x] **Leave-one-TI-out comparison.** Fit a scale for each excluded delay,
+  keep repeats together and pool errors across individual observations.
+  Compare with explicit holdouts and hand calculations. Test the 4,096-row
+  limit, extreme magnitudes, masked frame streams and offline viewer.
 - [ ] **Measured FLAIR validation.** Compare predicted residual fluid
   signal against independent phantom measurements with known T1, T2,
   inversion factor and timings. Allow for a common signal scale and

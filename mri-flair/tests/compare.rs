@@ -57,6 +57,87 @@ fn independent_powers_of_two_scale_and_held_out_errors() {
 }
 
 #[test]
+fn leave_one_ti_out_keeps_repeats_together_and_pools_by_observation() {
+    // Unit signals are 1/32 and 9/32. Omitting k=1 gives scale 64;
+    // omitting k=2 gives scale 96 from the average of 2 and 4.
+    let mut data = [row(1., 2.), row(2., 18.), row(1., 4.)];
+    let cv = model().leave_one_ti_out(&data).unwrap();
+    assert_eq!(cv.folds.len(), 2);
+    assert!((cv.folds[0].scale - 64.).abs() < 1e-10);
+    assert!((cv.folds[1].scale - 96.).abs() < 1e-10);
+    assert_eq!(cv.folds[0].held_out.count, 2);
+    assert_eq!(cv.folds[1].held_out.count, 1);
+    assert_eq!(cv.held_out.count, 3);
+    for (i, expected) in [0., -9., 2.].into_iter().enumerate() {
+        assert_eq!(cv.samples[i].observed, data[i]);
+        assert!(cv.samples[i].held_out);
+        assert!((cv.samples[i].residual - expected).abs() < 1e-10);
+    }
+    assert!((cv.held_out.bias + 7. / 3.).abs() < 1e-10);
+    assert!((cv.held_out.mae - 11. / 3.).abs() < 1e-10);
+    assert!((cv.held_out.rmse - (85_f64 / 3.).sqrt()).abs() < 1e-10);
+    // A global sum minus this group would lose the other group's contribution.
+    data[0].magnitude = 1e100;
+    let changed = model().leave_one_ti_out(&data).unwrap();
+    assert_eq!(changed.folds[0].scale, cv.folds[0].scale);
+    assert_eq!(changed.samples[2].predicted, cv.samples[2].predicted);
+}
+
+#[test]
+fn every_fold_agrees_with_an_explicit_holdout_on_unsorted_observations() {
+    let m = PhantomModel {
+        inversion_factor: 0.8,
+        ..model()
+    };
+    let rows = [
+        row(3., 25.),
+        row(1., 7.),
+        row(2., 17.),
+        row(0.4, 1.),
+        row(2., 13.),
+    ];
+    let cv = m.leave_one_ti_out(&rows).unwrap();
+    assert_eq!(cv.folds.len(), 4);
+    assert!(
+        cv.folds
+            .windows(2)
+            .all(|pair| pair[0].ti_ms < pair[1].ti_ms)
+    );
+    for fold in &cv.folds {
+        let single = m.compare(&rows, &[fold.ti_ms]).unwrap();
+        assert_eq!(cv.null_ti_ms, single.null_ti_ms);
+        assert!((fold.scale - single.scale).abs() < 1e-10);
+        assert!((fold.held_out.rmse - single.held_out.rmse).abs() < 1e-10);
+        for (i, p) in single
+            .samples
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.held_out)
+        {
+            assert!((cv.samples[i].predicted - p.predicted).abs() < 1e-10);
+        }
+    }
+}
+
+#[test]
+fn leave_one_ti_out_rejects_invalid_folds_and_handles_the_full_table_limit() {
+    assert_eq!(
+        model().leave_one_ti_out(&[row(1., 1.), row(1., 3.)]),
+        Err(Error::DistinctDelays)
+    );
+    assert_eq!(
+        model().leave_one_ti_out(&[row(1., 1.), row(2., 0.)]),
+        Err(Error::Scale)
+    );
+    let rows: Vec<_> = (1..=MAX_MEASUREMENTS)
+        .map(|i| row(i as f64 / 2000., 1.))
+        .collect();
+    let cv = model().leave_one_ti_out(&rows).unwrap();
+    assert_eq!(cv.folds.len(), MAX_MEASUREMENTS);
+    assert_eq!(cv.held_out.count, MAX_MEASUREMENTS);
+}
+
+#[test]
 fn partial_inversion_uses_magnitude_and_common_scale() {
     // For factor 1/2, TE/T2 = ln 2 and TR/T1 = ln 16, a unit-density
     // magnitude at k=1 is 9/64, at k=2 is 21/64 and at k=3 is 27/64.

@@ -185,10 +185,17 @@ based on held-out errors makes that comparison exploratory.
   binary 3D mask. Reject nonfinite samples and negative selected values.
   Use the arithmetic mean inside the mask for each observation. Emit the
   report only after processing the complete inputs and checking integrity.
-- `--hold-out-ms` selects one or more distinct, comma-separated delays.
+- Choose exactly one evaluation mode. `--hold-out-ms` selects one or more
+  distinct, comma-separated delays.
   Match TI by exact numeric equality in milliseconds. Every listed delay
   must occur, and all its repetitions belong to the held-out set. Leave
   at least one calibration delay. Each observation has equal weight.
+- `--leave-one-ti-out` requires at least two distinct delays. For each
+  distinct TI, exclude every observation at that TI, fit the scale to
+  the remaining measurements and predict the excluded observations.
+  Combine sums over disjoint calibration groups so a large excluded
+  measurement cannot affect the fit. Fail the entire comparison if any
+  fit is unidentifiable. Read each image frame only once.
 - Let x be the model magnitude at unit density and y the measurement.
   Fit one positive scale through the origin using only calibration rows,
   `scale = sum(x × y) / sum(x²)`. Reject an unidentifiable fit, including
@@ -196,13 +203,20 @@ based on held-out errors makes that comparison exploratory.
   epsilon in the unit-density model. The scale combines density and gain.
   With fixed TE, it can also absorb errors in the T2 decay factor. This
   comparison cannot independently validate T2 or estimate proton density.
-- The JSON includes `scale`, sequence parameters, the model's analytic
+- The JSON includes sequence parameters, the model's analytic
   `null_ti_ms`, and `mask_voxels` (null for tables). Each entry in
   `samples` reports its zero-based index, TI, observed value, prediction,
   whether it was held out, and residual `observed − predicted`.
-  `calibration` and `held_out` report count, mean signed error (`bias`),
-  mean absolute error (`mae`) and root mean square error (`rmse`).
+  Error summaries report count, mean signed error (`bias`), mean absolute
+  error (`mae`) and root mean square error (`rmse`).
   Errors use the original measurement units. Omit paths and header text.
+- Explicit holdouts report `scale`, `calibration` and `held_out`. With
+  `method` set to `leave_one_ti_out`, report `folds` in ascending TI order.
+  Each fold has `ti_ms`, `scale` and its own `held_out` summary. Omit the
+  global scale and calibration summary. Preserve input order in `samples`
+  and mark every prediction as held out. Compute the overall `held_out`
+  errors across individual residuals, giving each repeat equal weight.
+  Folds share calibration data, so their errors can be correlated.
 
 The [browser table](../mri-render/examples/flair.tsv) uses the synthetic
 fluid compartment, inversion factor 0.80, TR 9,000 ms and TE 100 ms.

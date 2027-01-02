@@ -50,6 +50,17 @@ mri flair compare --table flair.tsv --t1-ms 4000 --t2-ms 2000 \
   --inversion-factor 0.8 --hold-out-ms 1500,2000,3000
 ```
 
+To predict every measurement once, run
+
+```sh
+mri flair compare --table flair.tsv --t1-ms 4000 --t2-ms 2000 \
+  --inversion-factor 0.8 --leave-one-ti-out
+```
+
+Each entry in `folds` reports the excluded TI, the scale fitted on the
+other delays and the errors at that TI. The top-level `held_out` errors
+give equal weight to each reading. Both evaluation modes work with images.
+
 For NIfTI inputs, supply one explicit delay per frame in file order and a
 3D binary mask selecting one homogeneous compartment. This example
 creates a fluid mask from the synthetic T1 map and compares three

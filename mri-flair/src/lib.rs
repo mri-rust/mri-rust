@@ -13,7 +13,8 @@
 use mri_core::Volume;
 mod compare;
 pub use compare::{
-    Comparison, Errors, MAX_MEASUREMENTS, MAX_TABLE_BYTES, Measurement, PhantomModel, Prediction,
+    Comparison, CrossValidation, Errors, Fold, MAX_MEASUREMENTS, MAX_TABLE_BYTES, Measurement,
+    PhantomModel, Prediction,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +29,7 @@ pub enum Error {
     Measurements,
     MeasurementRow(usize),
     Split,
+    DistinctDelays,
     Scale,
 }
 
@@ -43,6 +45,7 @@ impl std::fmt::Display for Error {
             Self::Measurements => "expected 2 to 4096 finite, nonnegative magnitudes with one valid TI per measurement",
             Self::MeasurementRow(line) => return write!(f, "invalid measurement on line {line}, expected TI in ms and a nonnegative magnitude"),
             Self::Split => "hold out distinct delays present in the data and leave at least one delay for calibration",
+            Self::DistinctDelays => "leave-one-TI-out comparison needs at least two distinct inversion times",
             Self::Scale => "cannot fit a positive finite scale, check calibration magnitudes and choose delays away from the null",
         })
     }

@@ -19,7 +19,7 @@ pub(super) fn ci() -> Result {
         .args(["doc", "--workspace", "--no-deps", "--locked"]))?;
     let check = ["check", "--locked", "-p", "mri", "--no-default-features"];
     cargo(&check)?;
-    for feature in ["fake", "process", "nifti", "render", "cli"] {
+    for feature in ["fake", "process", "nifti", "render", "flair", "cli"] {
         run(Command::new("cargo")
             .args(check)
             .args(["--features", feature]))?;

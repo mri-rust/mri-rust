@@ -96,6 +96,12 @@ error of 0.29 for the other three. The example uses rounded simulation
 values. For measured data, supply a table or a set of 3D or 4D NIfTI
 images and a matching binary mask. See [phantom comparisons](spec/index.md#phantom-comparisons).
 
+To test every delay in turn, replace `--hold-out-ms 1500,2000,3000` with
+`--leave-one-ti-out`. The model predicts each reading using a scale fitted
+to the other seven. The pooled root mean square error on this synthetic
+table is 0.23 intensity units. With repeated measurements the fit excludes
+every reading at the delay being tested.
+
 ### Inspect an image without reading its voxels
 
 The 0.3 development version can inspect a 3D or 4D header and produce a

@@ -94,11 +94,23 @@ fn table_stdin_and_mixed_files_agree_in_frame_order() {
     ];
     expected["mask_voxels"] = json!(2);
     assert_eq!(compare(d, &args, "", 0), expected);
+    let mut cv = compare(d, &["--table", "-", "--leave-one-ti-out"], data, 0);
+    assert_eq!(cv["method"], "leave_one_ti_out");
+    assert_eq!(cv["held_out"]["count"], 4);
+    assert_eq!(cv["folds"].as_array().unwrap().len(), 3);
+    assert_eq!(cv["folds"][2]["ti_ms"], 2000.);
+    assert_eq!(cv["folds"][2]["held_out"], expected["held_out"]);
+    assert_eq!(cv["folds"][2]["scale"], expected["scale"]);
+    assert!(cv.get("scale").is_none() && cv.get("calibration").is_none());
+    cv["mask_voxels"] = json!(2);
+    let auto = [&args[..6], &["--leave-one-ti-out"]].concat();
+    assert_eq!(compare(d, &auto, "", 0), cv);
     let mut bytes = fs::read(d.join("series.nii.gz")).unwrap();
     let crc = bytes.len() - 8;
     bytes[crc] ^= 1;
     fs::write(d.join("series.nii.gz"), bytes).unwrap();
     compare(d, &args, "", 1);
+    compare(d, &auto, "", 1);
 }
 
 #[test]
@@ -161,6 +173,15 @@ fn exclusive_input_modes_and_private_errors() {
         compare(d, &[args, &["--hold-out-ms", "500"]].concat(), "", 2);
     }
     compare(d, &["--table", "-"], "", 2);
+    compare(
+        d,
+        &["--table", "-", "--hold-out-ms", "500", "--leave-one-ti-out"],
+        "",
+        2,
+    );
+    for data in ["500 1\n500 2", "500 0\n1000 9", "500 1\nsecret 5"] {
+        compare(d, &["--table", "-", "--leave-one-ti-out"], data, 1);
+    }
     compare(
         d,
         &["--table", "-", "--hold-out-ms", "500"],
