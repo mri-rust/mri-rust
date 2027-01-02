@@ -124,7 +124,11 @@ and known phantoms. No clinical performance is implied.
 - [ ] Benchmark overlapping patches on larger diffusion datasets. Compare
   held-out residuals and runtime with MRtrix, including spatially varying
   noise. Keep the experimental label until the comparison is complete.
-- [ ] Add chunked series processing above the current aggregate sample cap.
+- [x] **Streaming series.** Separate aggregate and in-memory limits.
+  Stream voxel signals, regional means and temporal maps. Test a
+  1,025-frame series of 134,348,800 samples with a scaled marker in its
+  last voxel. Run `cargo test --release -p mri-cli --test temporal`.
+  Check that a late checksum failure leaves no output.
 
 ## Ideas from the VoxBox review
 

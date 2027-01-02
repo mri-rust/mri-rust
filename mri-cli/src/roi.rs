@@ -1,5 +1,5 @@
 use clap::Args;
-use mri_nifti::{Result, read_image, write};
+use mri_nifti::{Result, visit_frames, write};
 use mri_process::{VoxelBox, signal_stats, voxel_volume_mm3};
 use serde_json::json;
 use std::path::PathBuf;
@@ -27,18 +27,22 @@ pub(super) struct Roi {
 
 impl Roi {
     pub(super) fn execute(self) -> Result<()> {
-        let (header, samples) = read_image(self.input)?;
-        let shape = header.shape[..3].try_into()?;
-        let region = VoxelBox::new(
-            shape,
-            self.from.as_slice().try_into()?,
-            self.to.as_slice().try_into()?,
-        )?;
+        let from = self.from.as_slice().try_into()?;
+        let to = self.to.as_slice().try_into()?;
+        let mut region = None;
+        let mut signal = Vec::new();
+        let header = visit_frames(self.input, |_, image| {
+            let selected = match region {
+                Some(selected) => selected,
+                None => *region.insert(VoxelBox::new(image.shape(), from, to)?),
+            };
+            signal.push(selected.frame_mean(image)?);
+            Ok(())
+        })?;
+        let region = region.ok_or("expected an image frame")?;
         let [from, to] = region.corners();
         let count = region.count();
         let volume = voxel_volume_mm3(&header.geometry)? * count as f64;
-        let signal = region.mean_signal(&samples)?;
-        drop(samples);
         let stats = signal_stats(&signal)?;
         if let Some(output) = self.mask_output {
             write(output, &region.mask(&header.geometry))?;

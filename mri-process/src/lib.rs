@@ -172,6 +172,8 @@ mod region;
 mod roi;
 pub use roi::{VoxelBox, voxel_volume_mm3};
 mod smooth;
+mod temporal;
+pub use temporal::{TemporalMap, TemporalStatistic};
 
 pub use region::{
     Fit, Normalization, Overlap, RegionStats, RunningStats, check_mask, normalize_with, overlap,

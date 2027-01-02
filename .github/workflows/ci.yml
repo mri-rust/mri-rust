@@ -17,6 +17,9 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --locked --workspace
+      - name: Stream a 4D input larger than the full-buffer limit
+        if: runner.os == 'Linux'
+        run: cargo test --locked -p mri-cli --test temporal -- above_the_full_buffer_limit --ignored
       - run: cargo doc --workspace --no-deps --locked
         if: runner.os == 'Linux'
         env:

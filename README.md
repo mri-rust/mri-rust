@@ -259,6 +259,20 @@ mri series-info moving.nii.gz --voxel 47 32 16
 mri snapshot moving.nii.gz frame.png --frame 8 --slice 16 --window 0 200
 ```
 
+To see where the sphere travelled, map each voxel's variation over time.
+The stationary background has zero standard deviation. At voxel (47, 32, 16)
+the map and the `series-info` report both give approximately 24.57.
+
+```sh
+mri temporal moving.nii.gz sd.nii.gz --stat std-dev
+mri preview sd.nii.gz --slice 16
+mri roi sd.nii.gz --from 47 32 16 --to 47 32 16 --json
+```
+
+Use `--stat mean` (the default), `min` or `max` for other summaries.
+These maps compare the same voxel index across frames. Movement can
+contribute to the result. No motion correction is applied.
+
 To measure a region in the demo, choose **Start region** at the centre
 (32, 32, 16), move the crosshair to (30, 30, 14) and choose **Measure**.
 The plot shows the mean of all 27 voxels in each frame. Reproduce it
@@ -320,7 +334,9 @@ fn main() -> mri::nifti::Result<()> {
 
 The crates.io 0.1.0 release supports single-file 3D scalar NIfTI-1 images.
 The development branch also supports 4D series. The in-memory limit is
-134,217,728 samples for the complete image. NIfTI output is float32 with spatial
+134,217,728 samples for a complete image or one frame. Streaming commands
+such as `temporal`, `series-info` and `roi` accept up to 2,147,483,648
+samples across frames. NIfTI output is float32 with spatial
 calibration and, for 4D output, frame timing. Free text and extensions are
 discarded. DICOM and raw scanner data are outside the current scope. See the [format and processing specification](spec/index.md).
 

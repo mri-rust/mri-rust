@@ -14,6 +14,14 @@ process an entire 3D image or 4D series one frame at a time. Wait for the
 returned header before committing results because a later read or gzip
 checksum can still fail.
 
+Use `visit_series` for the same checks with 4D input required. Header
+inspection, frame extraction and frame visitors allow up to
+`MAX_STREAM_SAMPLES` (2,147,483,648 samples) across frames. Each frame
+and every complete in-memory image must fit `mri_core::MAX_VOXELS`
+(134,217,728 samples). For random frame access prefer an uncompressed
+`.nii` file. The reader can seek directly to that frame. Gzip inputs
+require decoding the preceding bytes. Neither mode checks the unread tail.
+
 Use `read_header(path)` to inspect the shape, original scalar datatype,
 geometry and optional timing of a 3D or 4D input. This checks the 348-byte
 header only. It does not read extensions or validate the voxel payload.

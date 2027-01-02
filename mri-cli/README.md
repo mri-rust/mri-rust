@@ -167,8 +167,22 @@ Masks must be binary and have the same grid and geometry as the image.
 The normalization commands set values outside the mask to zero.
 
 Use `clean-mask` for component filtering or closing, `resample` to match a
-reference grid, and `bias-correct` for N4 in Rust. The 4D commands include `frame`, `series-info` and
-experimental `denoise`. Each accepts `--help` for its precise input contract.
+reference grid, and `bias-correct` for N4 in Rust. The 4D commands include
+`frame`, `series-info`, `temporal` and experimental `denoise`.
+
+## Streaming 4D measurements on main
+
+```sh
+mri temporal series.nii.gz mean.nii.gz
+mri temporal series.nii.gz sd.nii.gz --stat std-dev
+mri temporal series.nii.gz peak.nii.gz --stat max
+mri temporal series.nii.gz minimum.nii.gz --stat min
+```
+
+Each output is a new 3D float32 image on the input grid. All frames have
+equal weight. Use aligned frames when you need voxel correspondence.
+`temporal`, `series-info` and `roi` process one frame at a time and check
+the complete payload before writing results. See the [streaming limits](../spec/index.md#streaming-series-and-temporal-maps).
 
 Use `mri fake --moving --frames 16 --shape 64,64,32 --seed 42 -o moving.nii.gz`
 to create the 4D viewer demo. Inspect its moving marker with

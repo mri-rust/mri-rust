@@ -35,7 +35,8 @@ coverage and remaining work.
 ## Volume and command conventions
 
 - A Volume is a 3D grid. A Series adds a fourth axis of 3D frames. Both use float32 intensities. Each
-  dimension is in 1–32767, with a total limit of 134,217,728 voxels.
+  dimension is in 1–32767. A complete in-memory image or single frame
+  holds at most 134,217,728 samples. Larger series can be streamed.
   Values are stored at `x + width * (y + height * z)`. Indexing starts at zero.
 - The reader accepts single-file [NIfTI-1](https://afni.nimh.nih.gov/pub/dist/doc/nifti/nifti1_h.pdf)
   with three or four dimensions, signed or unsigned 8/16/32/64-bit integer or 32/64-bit
@@ -70,7 +71,7 @@ coverage and remaining work.
 
 - `mri_nifti::read_header` and `mri info --header-only` inspect the first
   348 decoded bytes of a 3D or 4D input. Validate format, dimensions,
-  sample limits, datatype, bit depth and voxel offset as in a full read.
+  streaming sample limits, datatype, bit depth and voxel offset.
   Do not require or validate extension bytes, voxels or a gzip trailer.
   Compressed input can buffer additional compressed bytes. For 3D files,
   `read_with_header` returns the metadata and scaled volume in one pass.
@@ -231,8 +232,8 @@ the software and cannot establish agreement with a physical phantom.
   `ok`. Omit paths, descriptions and raw error messages. Only
   `--include-filenames` adds the basename, which can contain identifiers.
 - Success includes the `info` header fields and dominant `orientation`
-  or null. By default, read one frame at a time under the existing sample
-  cap. Validate the complete payload and gzip trailer before reporting success.
+  or null. By default, read one frame at a time under the streaming
+  limit. Validate the complete payload and gzip trailer before reporting success.
   Use Welford's algorithm across all scaled samples to report `stats` with
   `count`, `min`, `max`, `mean` and population `std_dev`.
   `--header-only` skips payload checks, statistics and world sampling.
@@ -527,14 +528,39 @@ affine roundoff. Linear interpolation weights eight corners. Outside
 the source centre bounds, use zero, allowing 1e-7 voxel tolerance for
 roundoff. Copy the complete reference geometry to the output.
 
+## Streaming series and temporal maps
+
+- Header inspection, frame extraction and frame visitors allow up to
+  2,147,483,648 samples across at most 32,767 frames. This bounds the work
+  for compressed data. Even at that limit each spatial frame must fit
+  134,217,728 samples. Check dimensions before multiplying or allocating.
+  Whole-series operations, including MP-PCA, keep the original aggregate
+  limit of 134,217,728. The browser retains its smaller limit.
+- `visit_frames` accepts 3D and 4D input. `visit_series` requires 4D.
+  Decode scaled frames in order and check the payload end and gzip
+  trailer. Reject trailing bytes or additional gzip members. For
+  `series-info`, `roi` and `temporal`, reject nonfinite samples anywhere
+  and withhold all output until the visit succeeds. Retain only the
+  requested time course or the running map in addition to frame decoding.
+- `mri temporal INPUT OUTPUT --stat mean|std-dev|min|max` reduces frames
+  at each voxel index without motion correction or resampling. Each frame
+  has equal weight, independent of timing. Default to the mean. Update
+  the running mean and optional sum of squared deviations in float64
+  using Welford's method. Divide by the frame count for population
+  variance before taking the square root. One frame yields zero standard
+  deviation. Write a new 3D float32 volume preserving spatial geometry.
+  Each spatial voxel needs 4 bytes of retained state for extrema, 8 for
+  the mean or 16 for the standard deviation, independent of frame count.
+
 ## Diffusion series
 
 - `Series` holds complete x-fastest frames in sequence. The aggregate
   sample limit is 134,217,728 including the fourth dimension. Preserve
   pixdim[4], toffset, and the temporal unit bits on 4D output. `frame`
-  uses zero-based indices and streams past prior frames. It validates the
-  selected frame, leaving the remaining payload and gzip trailer unread.
-  Use `read_series` to validate the whole payload. 3D commands reject 4D input.
+  uses zero-based indices and seeks directly in regular uncompressed files.
+  For gzip it streams past prior frames. It reads the selected frame
+  without validating the remaining payload or gzip trailer. Use
+  `visit_series` to check the entire payload. 3D commands reject 4D input.
 - `series-info --voxel X Y Z` reports samples, population mean, standard
   deviation and their ratio (tSNR). A zero standard deviation yields
   undefined tSNR. Unknown timing units stay unknown. `fake --frames N`

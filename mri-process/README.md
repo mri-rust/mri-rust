@@ -36,11 +36,17 @@ on an orthogonal grid with known spatial units.
 
 ## Advanced operations on main
 
+- `TemporalMap::new(TemporalStatistic::StdDev, &first)` starts a map of
+  population standard deviations across frames. Call `push(&frame)` on
+  each subsequent aligned volume, then `finish()` for the 3D result.
+  `Mean`, `Min` and `Max` are also available. The accumulator rejects grid
+  mismatches and nonfinite samples without changing the running result.
 - `RunningStats::default()` accumulates values with `push` and returns
   population statistics with `summary`. Use `WorldLookup::new(&image)`
   for repeated nearest voxel queries in RAS millimetres.
 - `VoxelBox::new(shape, a, b)` selects two inclusive zero-based voxel corners
-  in either order. Use `mean_signal` for one spatial mean per frame and
+  in either order. Use `frame_mean` while streaming a series or
+  `mean_signal` for an in-memory sequence. Use
   `mask` for a binary volume. Multiply `count()` by `voxel_volume_mm3(&geometry)?`
   to measure the region in cubic millimetres.
 - `filter_components` uses six-connected foreground. `close_mask` uses a ball in millimetres.

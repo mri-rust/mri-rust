@@ -3,16 +3,20 @@
 //! Both operations use the filename suffix to select compression. Output is
 //! float32 with the original spatial calibration and no free-text fields.
 use flate2::read::GzDecoder;
-use mri_core::{Geometry, Series, Timing, Volume, series_count, voxel_count};
+use mri_core::{Geometry, Series, Timing, Volume, voxel_count};
 use ndarray::{ArrayView3, ArrayView4, ShapeBuilder};
 use nifti::{InMemNiftiVolume, IntoNdArray, NiftiHeader, NiftiType, writer::WriterOptions};
 use std::{
     fs::File,
-    io::{self, BufReader, Read},
+    io::{self, BufReader, Read, Seek, SeekFrom},
     path::Path,
 };
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+/// Maximum total sample count when inspecting a header or reading frames.
+/// Each individual frame and every full-buffer read still obey MAX_VOXELS.
+pub const MAX_STREAM_SAMPLES: usize = 1 << 31;
 
 fn suffix(path: &Path) -> Result<&'static str> {
     let name = path
@@ -46,7 +50,7 @@ pub fn read_header(path: impl AsRef<Path>) -> Result<Header> {
 
 /// Read the original metadata and scaled 3-D samples in one pass.
 pub fn read_with_header(path: impl AsRef<Path>) -> Result<(Header, Volume)> {
-    let (header, values) = decode(path.as_ref(), 3, None)?;
+    let (header, values) = decode(path.as_ref(), Some(3))?;
     let image = volume(&header, values)?;
     Ok((header, image))
 }
@@ -54,12 +58,7 @@ pub fn read_with_header(path: impl AsRef<Path>) -> Result<(Header, Volume)> {
 /// Read a complete 3-D or 4-D image in one pass, returning the structural
 /// header and scaled samples in x-fastest, frame-last order.
 pub fn read_image(path: impl AsRef<Path>) -> Result<(Header, Vec<f32>)> {
-    decode_stream(
-        BufReader::new(open(path.as_ref())?),
-        None,
-        None,
-        mri_core::MAX_VOXELS,
-    )
+    decode(path.as_ref(), None)
 }
 
 /// Read a 3-D scalar NIfTI-1 image and apply intensity scaling once.
@@ -67,11 +66,41 @@ pub fn read(path: impl AsRef<Path>) -> Result<Volume> {
     Ok(read_with_header(path)?.1)
 }
 
-/// Extract a zero-based 3-D frame, streaming past preceding voxels without
-/// loading the whole series. The unread tail is not verified in this mode.
+/// Extract a zero-based 3-D frame. Seek directly in plain files and stream
+/// past preceding gzip data. The unread tail is not verified in this mode.
 pub fn read_frame(path: impl AsRef<Path>, index: usize) -> Result<Volume> {
-    let (h, values) = decode(path.as_ref(), 4, Some(index))?;
-    volume(&h, values)
+    let path = path.as_ref();
+    if suffix(path)? == ".nii.gz" {
+        extract_frame(&mut BufReader::new(open(path)?), index, skip)
+    } else {
+        extract_frame(&mut File::open(path)?, index, |file, bytes| {
+            if !file.metadata()?.is_file() {
+                return skip(file, bytes);
+            }
+            file.seek(SeekFrom::Start(348 + bytes))?;
+            Ok(())
+        })
+    }
+}
+
+fn extract_frame<R: Read>(
+    input: &mut R,
+    index: usize,
+    advance: impl FnOnce(&mut R, u64) -> Result<()>,
+) -> Result<Volume> {
+    let (mut layout, header) = parse_header(input)?;
+    if header.timing.is_none() {
+        return Err("expected a 4-D image, found 3-D".into());
+    }
+    if index >= header.shape[3] {
+        return Err("frame index out of range".into());
+    }
+    let n: usize = header.shape[..3].iter().product();
+    let offset = index as u64 * n as u64 * layout.data_type()?.size_of() as u64;
+    advance(input, layout.vox_offset as u64 - 348 + offset)?;
+    layout.dim[0] = 3;
+    layout.dim[4] = 1;
+    volume(&header, read_values(input, &layout)?)
 }
 
 /// Visit a 3-D image once or a 4-D series in frame order without retaining
@@ -79,29 +108,48 @@ pub fn read_frame(path: impl AsRef<Path>, index: usize) -> Result<Volume> {
 /// returns successfully, since a later frame or the gzip trailer can fail.
 pub fn visit_frames(
     path: impl AsRef<Path>,
+    visit: impl FnMut(usize, &Volume) -> Result<()>,
+) -> Result<Header> {
+    visit_path(path.as_ref(), false, visit)
+}
+
+/// Like [`visit_frames`], but require a 4-D input before decoding any voxels.
+pub fn visit_series(
+    path: impl AsRef<Path>,
+    visit: impl FnMut(usize, &Volume) -> Result<()>,
+) -> Result<Header> {
+    visit_path(path.as_ref(), true, visit)
+}
+
+fn visit_path(
+    path: &Path,
+    series_only: bool,
     mut visit: impl FnMut(usize, &Volume) -> Result<()>,
 ) -> Result<Header> {
-    let path = path.as_ref();
     let compressed = suffix(path)? == ".nii.gz";
     let mut source = BufReader::new(File::open(path)?);
     if compressed {
         let mut decoder = flate2::bufread::GzDecoder::new(&mut source);
-        let header = visit_stream(&mut decoder, &mut visit)?;
+        let header = visit_stream(&mut decoder, series_only, &mut visit)?;
         if source.read(&mut [0])? != 0 {
             return Err("unexpected data after NIfTI gzip member".into());
         }
         Ok(header)
     } else {
-        visit_stream(&mut source, &mut visit)
+        visit_stream(&mut source, series_only, &mut visit)
     }
 }
 
 fn visit_stream(
     input: &mut impl Read,
+    series_only: bool,
     visit: &mut impl FnMut(usize, &Volume) -> Result<()>,
 ) -> Result<Header> {
     let (mut layout, header) = parse_header(input)?;
-    skip_to_data(input, &layout, 0)?;
+    if series_only && header.timing.is_none() {
+        return Err("expected a 4-D image, found 3-D".into());
+    }
+    skip(input, layout.vox_offset as u64 - 348)?;
     layout.dim[0] = 3;
     layout.dim[4] = 1;
     for index in 0..header.shape.get(3).copied().unwrap_or(1) {
@@ -120,7 +168,7 @@ fn volume(h: &Header, values: Vec<f32>) -> Result<Volume> {
 
 /// Read an entire 4-D scalar series with a bounded total sample count.
 pub fn read_series(path: impl AsRef<Path>) -> Result<Series> {
-    let (h, values) = decode(path.as_ref(), 4, None)?;
+    let (h, values) = decode(path.as_ref(), Some(4))?;
     let mut out = Series::new(h.shape.as_slice().try_into()?, values)?;
     out.geometry = h.geometry;
     out.timing = h.timing.ok_or("expected 4-D timing metadata")?;
@@ -147,10 +195,14 @@ fn parse_header(input: &mut impl Read) -> Result<(NiftiHeader, Header)> {
         return Err("expected a single-file 3-D or 4-D NIfTI-1 image".into());
     }
     let [width, height, depth, frames] = [h.dim[1], h.dim[2], h.dim[3], h.dim[4]].map(usize::from);
+    let frame_samples = voxel_count([width, height, depth])?;
     if h.dim[0] == 4 {
-        series_count([width, height, depth, frames])?;
-    } else {
-        voxel_count([width, height, depth])?;
+        if !(1..=32767).contains(&frames) {
+            return Err("expected 1 to 32767 frames".into());
+        }
+        if frames > MAX_STREAM_SAMPLES / frame_samples {
+            return Err("series exceeds the streaming limit of 2147483648 samples".into());
+        }
     }
     use NiftiType::*;
     let datatype = h.data_type()?;
@@ -191,13 +243,8 @@ fn parse_header(input: &mut impl Read) -> Result<(NiftiHeader, Header)> {
     Ok((h, header))
 }
 
-fn decode(path: &Path, rank: u16, frame: Option<usize>) -> Result<(Header, Vec<f32>)> {
-    decode_stream(
-        BufReader::new(open(path)?),
-        Some(rank),
-        frame,
-        mri_core::MAX_VOXELS,
-    )
+fn decode(path: &Path, rank: Option<u16>) -> Result<(Header, Vec<f32>)> {
+    decode_stream(BufReader::new(open(path)?), rank, mri_core::MAX_VOXELS)
 }
 
 /// Read one complete 3-D NIfTI image from a stream. Detect gzip by its
@@ -225,55 +272,39 @@ fn read_complete(
     let stream = signature.as_slice().chain(source);
     if signature == [0x1f, 0x8b] {
         let mut input = flate2::bufread::GzDecoder::new(BufReader::new(stream));
-        let image = decode_stream(&mut input, rank, None, max_samples)?;
+        let image = decode_stream(&mut input, rank, max_samples)?;
         if input.into_inner().read(&mut [0])? != 0 {
             return Err("unexpected data after NIfTI gzip member".into());
         }
         Ok(image)
     } else {
-        decode_stream(BufReader::new(stream), rank, None, max_samples)
+        decode_stream(BufReader::new(stream), rank, max_samples)
     }
 }
 
 fn decode_stream(
     mut input: impl Read,
     rank: Option<u16>,
-    frame: Option<usize>,
     max_voxels: usize,
 ) -> Result<(Header, Vec<f32>)> {
-    let (mut layout, header) = parse_header(&mut input)?;
+    let (layout, header) = parse_header(&mut input)?;
     if let Some(rank) = rank
         && layout.dim[0] != rank
     {
         return Err(format!("expected a {rank}-D image, found {}-D", layout.dim[0]).into());
     }
-    if frame.is_some_and(|i| i >= header.shape[3]) {
-        return Err("frame index out of range".into());
-    }
-    let n: usize = header.shape[..3].iter().product();
-    // parse_header validated the product, including the fourth dimension.
-    let samples = if frame.is_some() {
-        n
-    } else {
-        header.shape.iter().product()
-    };
-    if samples > max_voxels {
+    // The streaming bound permits a larger product than a complete buffer.
+    let samples: usize = header.shape.iter().product();
+    if samples > max_voxels.min(mri_core::MAX_VOXELS) {
         return Err("image exceeds the requested voxel limit".into());
     }
-    skip_to_data(&mut input, &layout, frame.unwrap_or(0) * n)?;
-    if frame.is_some() {
-        layout.dim[0] = 3;
-        layout.dim[4] = 1;
-    }
+    skip(&mut input, layout.vox_offset as u64 - 348)?;
     let values = read_values(&mut input, &layout)?;
-    if frame.is_none() {
-        finish(&mut input)?;
-    }
+    finish(&mut input)?;
     Ok((header, values))
 }
 
-fn skip_to_data(input: &mut impl Read, layout: &NiftiHeader, samples: usize) -> Result<()> {
-    let skip = layout.vox_offset as u64 - 348 + (samples * layout.data_type()?.size_of()) as u64;
+fn skip(input: &mut impl Read, skip: u64) -> Result<()> {
     if io::copy(&mut input.take(skip), &mut io::sink())? != skip {
         return Err("truncated NIfTI header or preceding frames".into());
     }

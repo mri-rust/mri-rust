@@ -62,22 +62,32 @@ impl VoxelBox {
         if series_count([w, h, d, samples.len() / size]) != Ok(samples.len()) {
             return Err(ProcessError::GridMismatch);
         }
-        if !samples.iter().all(|x| x.is_finite()) {
+        samples
+            .chunks_exact(size)
+            .map(|frame| self.mean(frame))
+            .collect()
+    }
+
+    /// Measure one frame on this index grid. Check every sample, including
+    /// those outside the box, just as for [`Self::mean_signal`].
+    pub fn frame_mean(self, frame: &Volume) -> Result<f32, ProcessError> {
+        if frame.shape() != self.shape {
+            return Err(ProcessError::GridMismatch);
+        }
+        self.mean(frame.voxels())
+    }
+
+    fn mean(self, frame: &[f32]) -> Result<f32, ProcessError> {
+        if !frame.iter().all(|x| x.is_finite()) {
             return Err(ProcessError::NonFinite);
         }
-        let count = self.count() as f64;
-        Ok(samples
-            .chunks_exact(size)
-            .map(|frame| {
-                let mut sum = 0.;
-                for row in self.rows() {
-                    for &value in &frame[row] {
-                        sum += f64::from(value);
-                    }
-                }
-                (sum / count) as f32
-            })
-            .collect())
+        let mut sum = 0.;
+        for row in self.rows() {
+            for &value in &frame[row] {
+                sum += f64::from(value);
+            }
+        }
+        Ok((sum / self.count() as f64) as f32)
     }
 
     /// Build a 3D binary mask on the same source grid.

@@ -1,5 +1,5 @@
 use clap::{Args, Subcommand, ValueEnum};
-use mri_nifti::{Result, read, read_frame, read_series, write, write_series};
+use mri_nifti::{Result, read, read_frame, read_series, visit_series, write, write_series};
 use mri_process::{self as process, Interpolation};
 use std::{
     io::Read,
@@ -10,6 +10,14 @@ use std::{
 pub(super) enum Method {
     Nearest,
     Linear,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub(super) enum Statistic {
+    Mean,
+    StdDev,
+    Min,
+    Max,
 }
 
 #[derive(Args)]
@@ -89,7 +97,23 @@ pub(super) enum Advanced {
         #[arg(long)]
         index: usize,
     },
-    /// Inspect a 4-D series and optionally report a voxel signal
+    /// Reduce a 4-D series to one 3-D image, one frame at a time
+    #[command(
+        after_help = "All frames contribute equally. Use aligned frames. No motion correction is performed. Standard deviation uses the population denominator.
+
+Example
+  mri temporal moving.nii.gz variability.nii.gz --stat std-dev"
+    )]
+    Temporal {
+        /// Input 4-D .nii or .nii.gz
+        input: PathBuf,
+        /// New 3-D float32 image on the input grid
+        output: PathBuf,
+        /// Statistic to calculate across frames at each voxel
+        #[arg(long, value_enum, default_value = "mean")]
+        stat: Statistic,
+    },
+    /// Stream a 4-D series and optionally report a voxel signal
     SeriesInfo {
         input: PathBuf,
         /// Print one JSON object for scripts
@@ -170,34 +194,58 @@ impl Advanced {
                 output,
                 index,
             } => write(output, &read_frame(input, index)?),
+            Self::Temporal {
+                input,
+                output,
+                stat,
+            } => {
+                use process::{TemporalMap, TemporalStatistic};
+                let statistic = match stat {
+                    Statistic::Mean => TemporalStatistic::Mean,
+                    Statistic::StdDev => TemporalStatistic::StdDev,
+                    Statistic::Min => TemporalStatistic::Min,
+                    Statistic::Max => TemporalStatistic::Max,
+                };
+                let mut map: Option<TemporalMap> = None;
+                visit_series(input, |_, frame| {
+                    match &mut map {
+                        Some(state) => state.push(frame)?,
+                        None => map = Some(TemporalMap::new(statistic, frame)?),
+                    }
+                    Ok(())
+                })?;
+                write(output, &map.ok_or("expected a series frame")?.finish())
+            }
             Self::SeriesInfo {
                 input,
                 json,
                 voxel,
                 gradients,
             } => {
-                let data = read_series(input)?;
-                let [x, y, z, n] = data.shape();
-                let table = gradients.validate(n)?;
-                let signal = match voxel.as_deref() {
-                    Some(&[i, j, k]) => {
-                        Some(data.signal([i, j, k]).ok_or("voxel index out of range")?)
+                let voxel: Option<[usize; 3]> =
+                    voxel.as_deref().map(TryInto::try_into).transpose()?;
+                let mut signal = Vec::new();
+                let header = visit_series(input, |_, image| {
+                    if let Some(point) = voxel {
+                        signal.push(image.get(point).ok_or("voxel index out of range")?);
                     }
-                    Some(_) => return Err("expected three voxel indices".into()),
-                    None => None,
-                };
-                let units = crate::info::temporal_units(data.timing.units);
-                if !data.voxels().iter().all(|v| v.is_finite()) {
-                    return Err(process::ProcessError::NonFinite.into());
-                }
+                    if !image.voxels().iter().all(|v| v.is_finite()) {
+                        return Err(process::ProcessError::NonFinite.into());
+                    }
+                    Ok(())
+                })?;
+                let [x, y, z, n]: [usize; 4] = header.shape.as_slice().try_into()?;
+                let table = gradients.validate(n)?;
+                let timing = header.timing.ok_or("expected 4-D timing metadata")?;
+                let units = crate::info::temporal_units(timing.units);
                 let mut report = if json {
-                    serde_json::json!({"shape":data.shape(), "timing":{
-                        "step": data.timing.step, "offset":data.timing.offset,"units":units
+                    serde_json::json!({"shape":header.shape, "timing":{
+                        "step": timing.step, "offset":timing.offset,"units":units
                     }})
                 } else {
                     println!(
                         "shape: {x} × {y} × {z} × {n}\nstep: {} {units}\noffset: {} {units}",
-                        data.timing.step, data.timing.offset
+                        timing.step, timing.offset
                     );
                     serde_json::Value::Null
                 };
@@ -210,21 +258,21 @@ impl Advanced {
                         println!("gradients: {}\nlow_b_frames: {low}", g.len());
                     }
                 }
-                if let Some(values) = signal {
+                if let Some(voxel) = voxel {
                     let process::SignalStats {
                         mean,
                         std_dev: sd,
                         tsnr,
                         ..
-                    } = process::signal_stats(&values)?;
+                    } = process::signal_stats(&signal)?;
                     if json {
                         report["voxel"] = serde_json::json!(voxel);
-                        report["signal"] = serde_json::json!(values);
+                        report["signal"] = serde_json::json!(signal);
                         report["mean"] = mean.into();
                         report["std_dev"] = sd.into();
                         report["tsnr"] = serde_json::json!(tsnr);
                     } else {
-                        println!("signal: {values:?}\nmean: {mean}\nstd_dev: {sd}");
+                        println!("signal: {signal:?}\nmean: {mean}\nstd_dev: {sd}");
                         match tsnr {
                             Some(value) => println!("tsnr: {value}"),
                             None => println!("tsnr: undefined"),
