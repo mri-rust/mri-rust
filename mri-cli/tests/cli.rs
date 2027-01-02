@@ -17,6 +17,29 @@ fn first_launch_prints_help_and_invalid_commands_still_fail() {
 }
 
 #[test]
+fn bare_fake_prints_long_help_without_creating_a_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_mri-cli"))
+            .current_dir(dir.path())
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let bare = run(&["fake"]);
+    let explicit = run(&["fake", "--help"]);
+    assert!(bare.status.success());
+    assert!(bare.stderr.is_empty());
+    assert!(!bare.stdout.is_empty());
+    assert_eq!(bare.stdout, explicit.stdout);
+    assert_eq!(run(&["fake", "--unknown"]).status.code(), Some(2));
+    assert_eq!(dir.path().read_dir().unwrap().count(), 0);
+    assert!(run(&["fake", "--shape", "2,2,2"]).status.success());
+    assert!(dir.path().join("phantom.nii.gz").is_file());
+    assert_eq!(run(&["fake"]).stdout, explicit.stdout);
+}
+
+#[test]
 fn synthetic_pipeline() {
     let dir = tempfile::tempdir().unwrap();
     let run = |args: &[&str], success: bool| {

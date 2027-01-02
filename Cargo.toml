@@ -3,7 +3,7 @@ resolver = "3"
 members = ["mri", "mri-core", "mri-nifti", "mri-process", "mri-fake", "mri-cli", "xtask"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.99"
 repository = "https://github.com/mri-rust/mri-rust"
