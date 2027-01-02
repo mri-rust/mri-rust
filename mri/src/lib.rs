@@ -14,6 +14,8 @@ pub use mri_cli as cli;
 pub use mri_core::*;
 #[cfg(feature = "fake")]
 pub use mri_fake as fake;
+#[cfg(feature = "flair")]
+pub use mri_flair as flair;
 #[cfg(feature = "nifti")]
 pub use mri_nifti as nifti;
 #[cfg(feature = "process")]

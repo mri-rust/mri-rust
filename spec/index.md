@@ -89,6 +89,52 @@ coverage and remaining work.
   those indices, `signal`, `mean`, `std_dev` and `tsnr`. Zero variance
   gives JSON null for `tsnr`.
 
+## FLAIR simulation
+
+[Fluid-attenuated inversion recovery](https://en.wikipedia.org/wiki/Fluid-attenuated_inversion_recovery)
+uses an inversion delay to suppress fluid signal. The Rust implementation
+simulates the magnitude for one ideal spin echo. It follows the finite-TR
+approximation in [Mathews et al., equation 2](https://mriquestions.com/uploads/3/4/5/7/34572113/mathews-et-al-1999-brain-gadolinium-enhanced-fast-fluid-attenuated-inversion-recovery-mr-imaging.pdf#page=7)
+and the [magnitude convention in equation 8](https://pmc.ncbi.nlm.nih.gov/articles/PMC11118255/).
+
+```text
+signal = PD × |1 − 2 exp(−TI/T1) + exp(−TR/T1)| × exp(−TE/T2)
+TI_null = −T1 × ln((1 + exp(−TR/T1)) / 2)
+```
+
+- All times are milliseconds. TR is repetition time, TI inversion time and
+  TE echo time. Use finite positive times with TI + TE < TR. For very long
+  TR relative to T1 the null approaches T1 × ln(2). Use `exp_m1` and
+  `ln_1p` in float64 to reduce cancellation for long T1.
+- The example defaults are TR 9,000, TE 100 and a target T1 of 4,000,
+  giving TI ≈ 2,371.76. Override the target with `--null-t1-ms` or choose
+  `--ti-ms` directly. The two options are mutually exclusive.
+- `mri flair signal` reports one predicted magnitude and its inputs as JSON.
+  `mri flair synthesize` reads co-registered 3D **quantitative** T1 and T2
+  maps in milliseconds. Optional PD is finite, nonnegative relative proton
+  density. Default to one in tissue. Both relaxation times zero denote
+  background and require zero PD if supplied. Reject other nonpositive or
+  nonfinite relaxation times and all mismatched grids. Preserve spatial
+  metadata. Write float32 magnitude in density units without normalization.
+  `--report` prints the model and timings after a successful write.
+- `mri fake --flair` and `mri fake --map t1|t2|pd` share a noise-free
+  geometric phantom. The table contains illustrative constants for tests.
+  The [interactive example](https://mri-rust.github.io/#flair) uses the
+  central axial slice, a common 0–0.5 window and a 1,000 ms reference.
+
+| Compartment | T1 (ms) | T2 (ms) | Relative PD |
+| --- | ---: | ---: | ---: |
+| Fluid cavities and shell | 4000 | 2000 | 1.00 |
+| Inner tissue | 900 | 75 | 0.75 |
+| Outer tissue | 1400 | 100 | 0.85 |
+| Long-T2 focus | 1700 | 220 | 0.95 |
+
+This experimental model assumes perfect inversion and omits echo trains,
+flow, field variation, noise and partial volume effects. Ordinary weighted
+scans cannot be substituted for quantitative maps. The simulation does
+not identify pathology, estimate scanner settings or predict clinical
+performance. The example timings are for the synthetic phantom only.
+
 ## Batch quality checks
 
 - `mri batch` takes one or more files and prints a JSON line per input.

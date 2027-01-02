@@ -111,3 +111,29 @@ test.describe('small touch screen', () => {
     expect(point[2]).toBeGreaterThan(28);
   });
 });
+
+test('FLAIR compares the synthetic fluid null with a fixed reference offline', async ({page, context}) => {
+  await page.goto('/#flair');
+  const panel = page.locator('#flair');
+  const slider = panel.getByRole('slider',{name:'Inversion time (TI)'});
+  const fluid = panel.locator('.values b').first();
+  const pixel = (index: number) => panel.locator('canvas').nth(index).evaluate(canvas =>
+    (canvas as HTMLCanvasElement).getContext('2d')!.getImageData(73,63,1,1).data[0]);
+  await expect(slider).toHaveAttribute('aria-valuetext','2371.76 milliseconds');
+  await expect(fluid).toHaveText('0.0000');
+  expect(await pixel(0)).toBe(219);
+  expect(await pixel(1)).toBe(0);
+  await context.setOffline(true);
+  await slider.fill('1000');
+  await expect(fluid).toHaveText('0.4301');
+  await expect(panel.locator('pre')).toContainText('mri fake --flair --ti-ms 1000');
+  expect(await pixel(1)).toBe(219);
+  await slider.press('End');
+  await expect(slider).toHaveValue('4000');
+  expect(await pixel(1)).toBeGreaterThan(0);
+  await panel.getByRole('button',{name:'Null fluid'}).click();
+  await expect(fluid).toHaveText('0.0000');
+  await expect(panel.locator('pre')).not.toContainText('--ti-ms');
+  expect(await pixel(0)).toBe(219);
+  expect(await pixel(1)).toBe(0);
+});

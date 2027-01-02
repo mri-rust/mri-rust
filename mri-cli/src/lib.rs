@@ -2,6 +2,7 @@
 mod advanced;
 mod batch;
 mod coords;
+mod flair;
 mod info;
 mod roi;
 mod snapshot;
@@ -49,7 +50,21 @@ enum Command {
         /// Move a bright sphere through a fixed phantom at 250 ms per frame
         #[arg(long, requires = "frames")]
         moving: bool,
+        /// Create a noiseless synthetic FLAIR image with fluid cavities
+        #[arg(long, conflicts_with_all=["seed","biased","frames","landmark","map"])]
+        flair: bool,
+        /// Create a quantitative phantom map matching --flair
+        #[arg(long, value_enum, conflicts_with_all=["seed","biased","frames","landmark"])]
+        map: Option<flair::Map>,
+        #[command(flatten)]
+        timing: flair::Timing,
     },
+    /// Simulate fluid-attenuated inversion recovery (FLAIR) for research
+    #[command(
+        subcommand,
+        after_help = "Ideal magnitude model. Use quantitative maps in milliseconds, not T1- or T2-weighted scans. No clinical validation.\n\nExamples\n  mri fake --flair -o phantom.nii.gz\n  mri flair signal --t1-ms 4000 --t2-ms 2000\n  mri flair synthesize out.nii.gz --t1 t1.nii --t2 t2.nii --pd pd.nii --report"
+    )]
+    Flair(flair::Flair),
     /// Inspect a 3-D volume or a 3-D/4-D header
     #[command(
         after_help = "Examples\n  mri info sample.nii.gz\n  mri info series.nii.gz --header-only --json"
@@ -151,6 +166,7 @@ fn execute(command: Command) -> Result<()> {
     match command {
         Command::Advanced(command) => command.execute(),
         Command::Batch(command) => command.execute(),
+        Command::Flair(command) => command.execute(),
         Command::Coords(command) => command.execute(),
         Command::Roi(command) => command.execute(),
         Command::Snapshot(command) => command.execute(),
@@ -162,8 +178,20 @@ fn execute(command: Command) -> Result<()> {
             landmark,
             frames,
             moving,
+            flair,
+            map,
+            timing,
         } => {
-            if biased {
+            if !flair && timing != flair::Timing::default() {
+                return Err("model timings for fake require --flair".into());
+            }
+            if flair || map.is_some() {
+                let contrast = match map {
+                    Some(map) => map.into(),
+                    None => mri_fake::Contrast::Flair(timing.sequence()?),
+                };
+                write(output, &mri_fake::relaxation_phantom(shape.0, contrast)?)
+            } else if biased {
                 write(output, &mri_fake::biased_phantom(shape.0)?.0)
             } else if landmark {
                 write(output, &mri_fake::landmark_phantom(shape.0, seed)?)
@@ -268,7 +296,7 @@ fn execute(command: Command) -> Result<()> {
 pub fn run() -> ExitCode {
     // Ask clap for normal long help before it fills in generation defaults.
     let mut args: Vec<_> = std::env::args_os().collect();
-    if args.len() == 1 || (args.len() == 2 && args[1] == "fake") {
+    if args.len() == 1 || (args.len() == 2 && (args[1] == "fake" || args[1] == "flair")) {
         args.push("--help".into());
     }
     match execute(Args::parse_from(args).command) {

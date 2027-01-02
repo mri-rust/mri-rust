@@ -14,6 +14,7 @@ workspace = true
 
 [dependencies]
 mri-core = { version = "0.3.0-dev.1", path = "../mri-core" }
+mri-flair = { version = "0.3.0-dev.1", path = "../mri-flair" }
 mri-fake = { version = "0.3.0-dev.1", path = "../mri-fake" }
 mri-nifti = { version = "0.3.0-dev.1", path = "../mri-nifti" }
 mri-process = { version = "0.3.0-dev.1", path = "../mri-process" }

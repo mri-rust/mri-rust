@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Header, Footer, NavigationMenu, SkipLink } from '@lilydesignsystem/svelte-headless';
   import Viewer from './Viewer.svelte';
+  import Flair from './Flair.svelte';
   import { centre, type Region } from '../lib/phantom';
   import './site.css';
   let point = $state(centre());
@@ -9,6 +10,7 @@
   let demo = $state(false);
   let frame = $state(0);
   let region = $state.raw<Region>();
+  let decoder = $state.raw<WebAssembly.Module>();
   const boxCommand = $derived(!local && region?.result && region.end
     ? '\nmri roi ' + (demo ? 'moving' : 'scan') + '.nii.gz --from ' + region.start.join(' ') +
       ' --to ' + region.end.join(' ') + ' --mask-output box.nii.gz --json'
@@ -23,6 +25,7 @@
     ['mri-process','Measure regions, normalize values, resample images, and build masks.'],
     ['mri-render','Render slices, montages, and mask overlays as PNG images.'],
     ['mri-fake','Create a repeatable geometric phantom with seeded noise.'],
+    ['mri-flair','Simulate fluid suppression from quantitative relaxation maps.'],
     ['mri-cli','Parse terminal arguments and run the image commands.']
   ];
   const example = `fn main() -> mri::nifti::Result<()> {
@@ -39,6 +42,7 @@
     <a class="brand" href="/"><img src="/mark.svg" alt="" width="37" height="37"/>MRI Rust</a>
     <NavigationMenu label="Main">
       <a href="#start">Quick start</a>
+      <a href="#flair">FLAIR</a>
       <a href="#crates">Crates</a>
       <a href={repo}>GitHub ↗</a>
     </NavigationMenu>
@@ -52,7 +56,7 @@
       <p class="intro">Read, write, and process NIfTI images. Explore a synthetic phantom, open a local 3D scan or play a 4D series in three linked views.</p>
       <div class="actions"><a class="primary" href="#start">Get started ↓</a><a href="#library">Rust example →</a></div>
     </div>
-    <Viewer bind:point bind:mask bind:local bind:demo bind:frame bind:region />
+    <Viewer bind:point bind:mask bind:local bind:demo bind:frame bind:region bind:decoder />
   </section>
   <section id="start">
     <div>
@@ -130,6 +134,7 @@ mri batch scan.nii.gz smooth.nii.gz \
       </div>
     </section>
   {/if}
+  <Flair {decoder} />
   <section id="library">
     <div>
       <p class="eyebrow">Library</p>
@@ -143,7 +148,7 @@ mri batch scan.nii.gz smooth.nii.gz \
     </div>
   </section>
   <section id="crates">
-    <div><p class="eyebrow">Reference</p><h2>Seven crates</h2>
+    <div><p class="eyebrow">Reference</p><h2>Crate directory</h2>
       <p>Explore the development branch. Choose the wrapper or depend on individual crates.</p></div>
     <dl>
       {#each crates as [name, description]}

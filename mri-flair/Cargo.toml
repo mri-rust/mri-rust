@@ -1,0 +1,16 @@
+[package]
+name = "mri-flair"
+description = "Ideal inversion recovery signals and synthetic FLAIR contrast from quantitative MRI maps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords = ["mri", "flair", "neuroimaging"]
+
+[lints]
+workspace = true
+
+[dependencies]
+mri-core = { version = "0.3.0-dev.1", path = "../mri-core" }

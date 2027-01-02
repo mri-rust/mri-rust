@@ -7,6 +7,12 @@ geometric regions, paired cavities, and noise. It uses no patient data.
 The corresponding command is `mri fake --shape 128,128,41 --seed 42`.
 Run `mri fake --help` to see output and size options.
 
+`relaxation_phantom(shape, contrast)` generates matching synthetic T1, T2
+and relative proton-density maps with `Contrast::T1`, `Contrast::T2` and
+`Contrast::ProtonDensity`. Use `Contrast::Flair(sequence)` to simulate the
+corresponding noiseless FLAIR magnitude directly. The CLI equivalents are
+`mri fake --map t1`, `--map t2`, `--map pd` and `mri fake --flair`.
+
 `biased_phantom` returns a uniform ellipsoid affected by a smooth gain and
 the exact field. `repeated` returns a 4D phantom with a different noise seed
 in each frame. Use `mri fake --biased` or `mri fake --frames 12`.

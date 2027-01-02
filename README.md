@@ -35,6 +35,28 @@ See [INSTALL.md](INSTALL.md) for Cargo, Homebrew, WinGet, Chocolatey, Scoop, and
 
 ## Processing on the development branch
 
+### Simulate fluid-attenuated inversion recovery
+
+Try the [interactive FLAIR example](https://mri-rust.github.io/#flair)
+or use the [GitHub build](INSTALL.md#directly-from-github) to compare two
+inversion times on the same synthetic phantom.
+
+```sh
+mri fake --flair --ti-ms 1000 --shape 128,128,41 -o early.nii
+mri fake --flair --shape 128,128,41 -o nulled.nii
+mri batch early.nii nulled.nii --world-mm 64 64 20 \
+  --pixel-mm 0.5 --window 0 0.5 --sheet flair.png
+mri flair signal --t1-ms 4000 --t2-ms 2000
+```
+
+![Synthetic fluid cavities at 1000 ms on the left and at the model null on the right](spec/flair.png)
+
+At 1,000 ms the fluid cavities are bright. The default model calculates
+an inversion time of about 2,372 ms, suppressing the fluid signal.
+Use `mri flair synthesize` with aligned quantitative relaxation maps in
+milliseconds. Ordinary T1- and T2-weighted images cannot supply these values.
+This is a simulation for research. See the [model and limits](spec/index.md#flair-simulation).
+
 ### Inspect an image without reading its voxels
 
 The 0.3 development version can inspect a 3D or 4D header and produce a
@@ -213,10 +235,11 @@ and [our algorithm and limits](spec/index.md#diffusion-series).
 | [mri-nifti](mri-nifti/) | `nifti` | Read and write .nii and .nii.gz |
 | [mri-process](mri-process/) | `process` | Intensity processing, mask operations, N4 integration, resampling and MP-PCA |
 | [mri-render](mri-render/) | `render` | Slice and montage rendering, mask overlays and PNG export |
-| [mri-fake](mri-fake/) | `fake` | Geometric phantom with seeded noise |
+| [mri-fake](mri-fake/) | `fake` | Seeded phantoms, moving targets and quantitative tissue maps |
+| [mri-flair](mri-flair/) | `flair` | Ideal inversion recovery signals and synthetic FLAIR images |
 | [mri-cli](mri-cli/) | `cli` | Argument parsing and command implementations |
 
-The development wrapper enables all five features by default.
+The development wrapper enables all six features by default.
 Library users can disable defaults and enable only the features they need.
 
 ```toml

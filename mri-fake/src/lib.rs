@@ -1,5 +1,7 @@
 //! Reproducible synthetic MRI phantoms.
+mod relaxation;
 use mri_core::{Error, Volume, voxel_count};
+pub use relaxation::{Contrast, relaxation_phantom};
 
 /// Generate nested ellipsoids, two dark cavities and seeded background noise.
 /// The pattern is geometric, with no patient images or identifying metadata.

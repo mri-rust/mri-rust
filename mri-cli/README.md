@@ -17,6 +17,22 @@ mri threshold scaled.nii mask.nii.gz --cutoff 0.5
 
 Use new output filenames. Existing files are never replaced.
 
+## FLAIR simulation on main
+
+```sh
+mri fake --flair -o direct.nii.gz
+mri fake --map t1 -o t1.nii.gz
+mri fake --map t2 -o t2.nii.gz
+mri fake --map pd -o pd.nii.gz
+mri flair synthesize rebuilt.nii.gz --t1 t1.nii.gz --t2 t2.nii.gz --pd pd.nii.gz --report
+mri flair signal --t1-ms 4000 --t2-ms 2000 --ti-ms 1000
+```
+
+The two synthetic images have identical voxel values. Timing options
+`--tr-ms`, `--te-ms` and either `--ti-ms` or `--null-t1-ms` work with
+`fake --flair`, `flair synthesize` and `flair signal`. Supply quantitative
+T1 and T2 maps in milliseconds. See [FLAIR simulation](../spec/index.md#flair-simulation).
+
 ## Inspection on main
 
 ```sh

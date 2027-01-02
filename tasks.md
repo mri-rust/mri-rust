@@ -87,6 +87,21 @@ and known phantoms. No clinical performance is implied.
   with 12 frames, RMSE fell from 2.0011 to 0.6239 and estimated noise
   SD was 1.994 for a target of 2. See [MRtrix guidance](https://mrtrix.readthedocs.io/en/dev/dwi_preprocessing/denoising.html).
 
+### Fluid-attenuated inversion recovery
+
+- [x] **FLAIR simulation.** Implement the ideal finite-TR magnitude model
+  and analytic null in `mri-flair`. Synthesize from matched quantitative
+  maps, provide a deterministic phantom and compare against independent
+  powers-of-two calculations. Verify map synthesis reproduces the direct
+  phantom. See the [model and references](spec/index.md#flair-simulation).
+- [x] **Interactive FLAIR comparison.** Use the Rust model in WebAssembly.
+  Keep a fixed display window and reference, show compartment signals and
+  reproduce the chosen inversion time with the CLI. Test offline operation.
+- [ ] **FLAIR validation.** Evaluate nonideal inversion efficiency and
+  residual fluid signal against independent phantom measurements. Keep
+  ideal and extended models separately selectable and report assumptions.
+  Assess a multi-echo simulation before supporting scanner-specific protocols.
+
 ### Further validation
 
 - [ ] Check mask sensitivity and larger fields of view for N4. Compare the

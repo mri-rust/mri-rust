@@ -19,16 +19,18 @@ required-features = ["cli"]
 doc = false
 
 [features]
-default = ["nifti", "process", "render", "fake", "cli"]
+default = ["nifti", "process", "render", "fake", "flair", "cli"]
 nifti = ["dep:mri-nifti"]
 process = ["dep:mri-process"]
 render = ["dep:mri-render"]
 fake = ["dep:mri-fake"]
+flair = ["dep:mri-flair"]
 cli = ["dep:mri-cli"]
 
 [dependencies]
 mri-core = { version = "0.3.0-dev.1", path = "../mri-core" }
 mri-fake = { version = "0.3.0-dev.1", path = "../mri-fake", optional = true }
+mri-flair = { version = "0.3.0-dev.1", path = "../mri-flair", optional = true }
 mri-nifti = { version = "0.3.0-dev.1", path = "../mri-nifti", optional = true }
 mri-process = { version = "0.3.0-dev.1", path = "../mri-process", optional = true }
 mri-render = { version = "0.3.0-dev.1", path = "../mri-render", optional = true }

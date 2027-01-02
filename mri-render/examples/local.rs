@@ -207,6 +207,34 @@ fn measure(input: &mut impl Read, phantom: bool) -> Result<Vec<u8>> {
     Ok(data)
 }
 
+// Render only the central plane of the synthetic 128 × 128 × 41 phantom.
+// Its normalized z coordinate is identical to a single slice at depth 1.
+fn flair(input: &mut impl Read) -> Result<Vec<u8>> {
+    let ti = u16::from_le_bytes(read(input)?);
+    let sequence = match ti {
+        0 => mri_flair::Sequence::nulling(9000., 100., 4000.)?,
+        500..=4000 => mri_flair::Sequence::new(9000., f64::from(ti), 100.)?,
+        _ => return Err("demo inversion time out of range".into()),
+    };
+    let image = mri_fake::relaxation_phantom([128, 128, 1], mri_fake::Contrast::Flair(sequence))?;
+    let slice = mri_render::Snapshot {
+        window: Some([0., 0.5]),
+        ..Default::default()
+    }
+    .render(&image, None)?;
+    let mut result = sequence.ti_ms().to_le_bytes().to_vec();
+    for point in [[73, 64, 0], [64, 64, 0], [89, 70, 0]] {
+        result.extend_from_slice(
+            &image
+                .get(point)
+                .ok_or("missing phantom point")?
+                .to_le_bytes(),
+        );
+    }
+    result.extend_from_slice(slice.pixels());
+    Ok(result)
+}
+
 fn main() -> io::Result<()> {
     let mut input = io::stdin().lock();
     // Stable failures never expose image contents or free-text metadata.
@@ -228,6 +256,7 @@ fn main() -> io::Result<()> {
         [4] => signal(&mut input).unwrap_or_default(),
         [5] => measure(&mut input, false).unwrap_or_default(),
         [6] => measure(&mut input, true).unwrap_or_default(),
+        [7] => flair(&mut input).unwrap_or_default(),
         _ => vec![],
     };
     io::stdout().lock().write_all(&data)

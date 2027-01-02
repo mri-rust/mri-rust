@@ -407,6 +407,7 @@ dependencies = [
  "mri-cli",
  "mri-core",
  "mri-fake",
+ "mri-flair",
  "mri-nifti",
  "mri-process",
  "mri-render",
@@ -419,6 +420,7 @@ dependencies = [
  "clap",
  "mri-core",
  "mri-fake",
+ "mri-flair",
  "mri-nifti",
  "mri-process",
  "mri-render",
@@ -433,6 +435,14 @@ version = "0.3.0-dev.1"
 
 [[package]]
 name = "mri-fake"
+version = "0.3.0-dev.1"
+dependencies = [
+ "mri-core",
+ "mri-flair",
+]
+
+[[package]]
+name = "mri-flair"
 version = "0.3.0-dev.1"
 dependencies = [
  "mri-core",
@@ -465,6 +475,7 @@ version = "0.3.0-dev.1"
 dependencies = [
  "mri-core",
  "mri-fake",
+ "mri-flair",
  "mri-nifti",
  "mri-process",
  "png",
