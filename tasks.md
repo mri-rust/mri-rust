@@ -102,6 +102,11 @@ and known phantoms. No clinical performance is implied.
   against independent longitudinal recovery steps. Verify that the
   analytic null can fall between samples and that the viewer reproduces
   `mri flair sweep` while holding TI fixed or recalculating it.
+- [x] **Phantom comparison workflow.** `mri flair compare` reads a
+  two-column table or streams masked NIfTI frames. Estimate a common
+  scale from calibration delays only and report residuals at held-out
+  delays. Check repeat isolation, analytic values, input integrity and
+  offline agreement between the browser example and the CLI.
 - [ ] **Measured FLAIR validation.** Compare predicted residual fluid
   signal against independent phantom measurements with known T1, T2,
   inversion factor and timings. Allow for a common signal scale and

@@ -78,6 +78,24 @@ The original delay leaves a simulated fluid magnitude of 0.0851. At
 2,027.34 ms the model predicts a null. The CLI reports this calculated
 delay separately because it can fall between sampled points.
 
+### Test predictions on held-out phantom measurements
+
+Use `mri flair compare` to check how well a model predicts magnitudes at
+inversion times you leave out of calibration. The [interactive example](https://mri-rust.github.io/#flair)
+uses [eight synthetic readings](mri-render/examples/flair.tsv). From the
+repository root, run
+
+```sh
+mri flair compare --table mri-render/examples/flair.tsv \
+  --t1-ms 4000 --t2-ms 2000 --inversion-factor 0.8 \
+  --hold-out-ms 1500,2000,3000
+```
+
+The command fits one scale on five readings and reports a root mean square
+error of 0.29 for the other three. The example uses rounded simulation
+values. For measured data, supply a table or a set of 3D or 4D NIfTI
+images and a matching binary mask. See [phantom comparisons](spec/index.md#phantom-comparisons).
+
 ### Inspect an image without reading its voxels
 
 The 0.3 development version can inspect a 3D or 4D header and produce a

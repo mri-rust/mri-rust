@@ -166,6 +166,50 @@ scans cannot be substituted for quantitative maps. The simulation does
 not identify pathology, estimate scanner settings or predict clinical
 performance. The example timings are for the synthetic phantom only.
 
+## Phantom comparisons
+
+`mri flair compare` checks predictions for a homogeneous compartment with
+known T1 and T2. Use the same TR, TE, inversion factor and intensity scale
+for every observation. Supply the actual parameters for measured data.
+Choose held-out delays before evaluating the model. Adjusting the model
+based on held-out errors makes that comparison exploratory.
+
+- Accept 2–4,096 measurements. `--table PATH` takes a UTF-8 table up to
+  256 KiB. Use `-` for stdin. Each nonblank line has two whitespace-separated
+  numbers, TI in milliseconds and a finite nonnegative magnitude. Omit a
+  header and any identifying text.
+- Alternatively, take one or more 3D or 4D NIfTI files in argument order.
+  Require `--mask` and `--ti-ms`. Stream frames in stored order and use
+  one explicit comma-separated TI per frame. Ignore fourth-axis timing
+  for this purpose. Require the same grid and geometry as a nonempty
+  binary 3D mask. Reject nonfinite samples and negative selected values.
+  Use the arithmetic mean inside the mask for each observation. Emit the
+  report only after processing the complete inputs and checking integrity.
+- `--hold-out-ms` selects one or more distinct, comma-separated delays.
+  Match TI by exact numeric equality in milliseconds. Every listed delay
+  must occur, and all its repetitions belong to the held-out set. Leave
+  at least one calibration delay. Each observation has equal weight.
+- Let x be the model magnitude at unit density and y the measurement.
+  Fit one positive scale through the origin using only calibration rows,
+  `scale = sum(x × y) / sum(x²)`. Reject an unidentifiable fit, including
+  a peak calibration magnitude at or below 64 times float64 machine
+  epsilon in the unit-density model. The scale combines density and gain.
+  With fixed TE, it can also absorb errors in the T2 decay factor. This
+  comparison cannot independently validate T2 or estimate proton density.
+- The JSON includes `scale`, sequence parameters, the model's analytic
+  `null_ti_ms`, and `mask_voxels` (null for tables). Each entry in
+  `samples` reports its zero-based index, TI, observed value, prediction,
+  whether it was held out, and residual `observed − predicted`.
+  `calibration` and `held_out` report count, mean signed error (`bias`),
+  mean absolute error (`mae`) and root mean square error (`rmse`).
+  Errors use the original measurement units. Omit paths and header text.
+
+The [browser table](../mri-render/examples/flair.tsv) uses the synthetic
+fluid compartment, inversion factor 0.80, TR 9,000 ms and TE 100 ms.
+Multiply simulated magnitudes by 1,000 and round to the nearest integer.
+The initial holdouts are 1,500, 2,000 and 3,000 ms. This example tests
+the software and cannot establish agreement with a physical phantom.
+
 ## Batch quality checks
 
 - `mri batch` takes one or more files and prints a JSON line per input.

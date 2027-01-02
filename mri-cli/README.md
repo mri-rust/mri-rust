@@ -35,10 +35,42 @@ The two synthetic images have identical voxel values. Timing options
 `fake --flair`, `flair synthesize` and `flair signal`. Supply quantitative
 T1 and T2 maps in milliseconds. See [FLAIR simulation](../spec/index.md#flair-simulation).
 
-All four commands accept `--inversion-factor` between 0 (excluded) and
+All FLAIR commands accept `--inversion-factor` between 0 (excluded) and
 1 (perfect inversion, the default). For `sweep`, supply a range of
 inversion times. The JSON includes signed signal and magnitude at each
 sample, plus the analytic tissue null even when it falls outside the range.
+
+## Phantom comparisons on main
+
+Use a headerless table of inversion time in milliseconds and magnitude
+separated by whitespace. Use `--table -` to read standard input.
+
+```sh
+mri flair compare --table flair.tsv --t1-ms 4000 --t2-ms 2000 \
+  --inversion-factor 0.8 --hold-out-ms 1500,2000,3000
+```
+
+For NIfTI inputs, supply one explicit delay per frame in file order and a
+3D binary mask selecting one homogeneous compartment. This example
+creates a fluid mask from the synthetic T1 map and compares three
+simulated images on that grid.
+
+```sh
+mri fake --map t1 --shape 64,64,17 -o phantom-t1.nii
+mri threshold phantom-t1.nii fluid.nii --cutoff 3999
+mri fake --flair --shape 64,64,17 --ti-ms 500 -o a.nii
+mri fake --flair --shape 64,64,17 --ti-ms 2000 -o b.nii
+mri fake --flair --shape 64,64,17 --ti-ms 3500 -o c.nii
+mri flair compare a.nii b.nii c.nii --mask fluid.nii \
+  --ti-ms 500,2000,3500 --hold-out-ms 2000 \
+  --t1-ms 4000 --t2-ms 2000 --tr-ms 9000 --te-ms 100
+```
+
+The mask contains 4,304 voxels. The fitted scale is approximately one
+because the same model generated the data. All observations must share
+one intensity scale. Each repeat of a reserved
+delay stays out of calibration. The JSON report separates calibration
+and held-out errors and lists residuals in input order.
 
 ## Inspection on main
 

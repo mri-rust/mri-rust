@@ -8,6 +8,8 @@ library use. Both `render` and `cli` include the PNG encoder. The renderer
 uses the processing crate for geometry, mask checks and intensity limits.
 Use `mri::flair::Sequence` to simulate ideal or partial inversion recovery
 from quantitative T1 and T2 maps and optional proton density.
+Use `mri::flair::PhantomModel::compare` to check predicted magnitudes
+against measurements at inversion times excluded from the scale fit.
 
 ```rust
 fn main() -> mri::nifti::Result<()> {

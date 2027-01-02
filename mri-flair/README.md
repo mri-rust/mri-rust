@@ -40,6 +40,29 @@ maps. Use `None` for unit proton density in tissue. Both relaxation times
 zero denote background, where supplied density must also be zero. The
 result preserves the input geometry and uses the same scale as density.
 
+## Check predictions against measurements
+
+```rust
+use mri_flair::{Measurement, PhantomModel};
+
+fn main() -> Result<(), mri_flair::Error> {
+    let data = Measurement::parse_table("500 480\n2000 7\n3500 318")?;
+    let model = PhantomModel {
+        t1_ms: 4000., t2_ms: 2000., tr_ms: 9000., te_ms: 100., inversion_factor: 0.8,
+    };
+    let result = model.compare(&data, &[2000.])?;
+    assert_eq!(result.calibration.count, 2);
+    assert_eq!(result.held_out.count, 1);
+    Ok(())
+}
+```
+
+Supply measurements from the same compartment at different inversion
+times. The fit estimates one common scale, absorbing gain and density.
+The input T1, T2, repetition time, echo time and inversion factor stay
+fixed. Each `Prediction` gives the scaled magnitude and residual in the
+observed units. See [phantom comparisons](https://github.com/mri-rust/mri-rust/blob/main/spec/index.md#phantom-comparisons).
+
 For research simulation only. Ordinary weighted scans do not provide
 quantitative relaxation times. See the [model, sources and limits](https://github.com/mri-rust/mri-rust/blob/main/spec/index.md#flair-simulation)
 and the [interactive phantom](https://mri-rust.github.io/#flair).

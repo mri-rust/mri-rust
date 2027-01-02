@@ -6,6 +6,7 @@ use mri_flair::Sequence;
 use mri_nifti::{Result, read, write};
 use serde_json::json;
 use std::path::PathBuf;
+mod compare;
 
 #[derive(Clone, Copy, ValueEnum)]
 pub(super) enum Map {
@@ -41,21 +42,26 @@ pub(super) struct Model {
 }
 
 impl Model {
+    fn tr(&self) -> f64 {
+        self.tr_ms.unwrap_or(9000.)
+    }
+    fn te(&self) -> f64 {
+        self.te_ms.unwrap_or(100.)
+    }
+    fn factor(&self) -> f64 {
+        self.inversion_factor.unwrap_or(1.)
+    }
+
     fn at(&self, ti_ms: f64) -> Result<Sequence> {
-        Ok(Sequence::new(
-            self.tr_ms.unwrap_or(9000.),
-            ti_ms,
-            self.te_ms.unwrap_or(100.),
-        )?
-        .with_inversion_factor(self.inversion_factor.unwrap_or(1.))?)
+        Ok(Sequence::new(self.tr(), ti_ms, self.te())?.with_inversion_factor(self.factor())?)
     }
 
     fn nulling(&self, t1_ms: f64) -> Result<Sequence> {
         Ok(Sequence::nulling_with_factor(
-            self.tr_ms.unwrap_or(9000.),
-            self.te_ms.unwrap_or(100.),
+            self.tr(),
+            self.te(),
             t1_ms,
-            self.inversion_factor.unwrap_or(1.),
+            self.factor(),
         )?)
     }
 }
@@ -96,6 +102,8 @@ pub(super) struct Tissue {
 
 #[derive(Subcommand)]
 pub(super) enum Flair {
+    /// Compare phantom measurements with model predictions at held-out delays
+    Compare(compare::Compare),
     /// Predict signed signal and magnitude and print the model timings as JSON
     Signal {
         #[command(flatten)]
@@ -143,10 +151,19 @@ pub(super) enum Flair {
     },
 }
 
+fn model_name(factor: f64) -> &'static str {
+    if factor == 1. {
+        "ideal_ir_magnitude"
+    } else {
+        "partial_ir_magnitude"
+    }
+}
+
 impl Flair {
     pub(super) fn execute(self) -> Result<()> {
         let sweep = matches!(self, Self::Sweep { .. });
         let (sequence, mut report) = match self {
+            Self::Compare(command) => return command.execute(),
             Self::Signal {
                 tissue: Tissue { t1_ms, t2_ms, pd },
                 timing,
@@ -212,11 +229,7 @@ impl Flair {
         }
         report["te_ms"] = json!(sequence.te_ms());
         report["inversion_factor"] = json!(sequence.inversion_factor());
-        report["model"] = if sequence.inversion_factor() == 1. {
-            json!("ideal_ir_magnitude")
-        } else {
-            json!("partial_ir_magnitude")
-        };
+        report["model"] = json!(model_name(sequence.inversion_factor()));
         print_json(report)
     }
 }

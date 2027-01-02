@@ -251,6 +251,49 @@ fn flair(input: &mut impl Read) -> Result<Vec<u8>> {
     Ok(result)
 }
 
+// The comparison is limited to the eight bundled synthetic measurements.
+// Each bit selects a delay to withhold from the common intensity scale fit.
+fn compare_flair(input: &mut impl Read) -> Result<Vec<u8>> {
+    let [percent, bits] = read(input)?;
+    if !(50..=100).contains(&percent) {
+        return Err("demo inversion factor out of range".into());
+    }
+    let table = include_str!("flair.tsv");
+    let data = mri_flair::Measurement::parse_table(table)?;
+    if data.len() != 8 {
+        return Err("expected eight measurements".into());
+    }
+    let held: Vec<_> = data
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| bits & (1 << i) != 0)
+        .map(|(_, row)| row.ti_ms)
+        .collect();
+    let [t1_ms, t2_ms, _] = mri_fake::PHANTOM_FLUID.map(f64::from);
+    let model = mri_flair::PhantomModel {
+        tr_ms: 9000.,
+        te_ms: 100.,
+        t1_ms,
+        t2_ms,
+        inversion_factor: f64::from(percent) / 100.,
+    };
+    let result = model.compare(&data, &held)?;
+    let rows: Vec<_> = result
+        .samples
+        .iter()
+        .map(|p| {
+            json!({
+                "time":p.observed.ti_ms, "observed":p.observed.magnitude, "predicted":p.predicted,
+                "error":p.residual, "held":p.held_out
+            })
+        })
+        .collect();
+    Ok(serde_json::to_vec(&json!({
+        "rows":rows, "scale":result.scale, "fit":result.calibration.rmse,
+        "test":result.held_out.rmse, "held":held, "table":table
+    }))?)
+}
+
 fn main() -> io::Result<()> {
     let mut input = io::stdin().lock();
     // Stable failures never expose image contents or free-text metadata.
@@ -273,6 +316,7 @@ fn main() -> io::Result<()> {
         [5] => measure(&mut input, false).unwrap_or_default(),
         [6] => measure(&mut input, true).unwrap_or_default(),
         [7] => flair(&mut input).unwrap_or_default(),
+        [8] => compare_flair(&mut input).unwrap_or_default(),
         _ => vec![],
     };
     io::stdout().lock().write_all(&data)
