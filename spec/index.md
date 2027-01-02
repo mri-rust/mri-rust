@@ -178,6 +178,12 @@ coverage and remaining work.
   2 mm left or 3 mm superior, respectively. Use height ≥ 2 to place the
   marker to the right of the origin. This option excludes `--frames` and
   `--biased`.
+- `fake --moving` requires `--frames`. A sphere of intensity 200 moves
+  from x = floor(width / 4) to its reflection and back across the fixed
+  seeded phantom. Its y and z indices stay centred. The radius is one
+  tenth of the smallest dimension, rounded down. The time step is 250 ms
+  and the offset is zero. The browser demo uses shape 64 × 64 × 32,
+  seed 42 and 16 frames.
 
 ## PNG snapshots
 
@@ -250,13 +256,26 @@ Write to a temporary file and refuse to replace an existing output.
   the filename, voxels or selected coordinates to a server, persistent
   browser storage, URL, logs or CLI examples. Local preview is for research
   and has no clinical validation.
-- Accept one scalar 3D NIfTI-1 file, optionally gzip compressed, up to
-  64 MiB, 8,388,608 samples and 1,024 per axis. `mri_nifti::read_stream`
+- Accept one scalar 3D or 4D NIfTI-1 file, optionally gzip compressed, up to
+  64 MiB, 8,388,608 samples across all frames and 1,024 voxels per
+  spatial axis. `mri_nifti::read_image_stream`
   checks the sample limit before decoding and reads through the gzip
   checksum. The module has a 256 MiB linear memory limit. Nonfinite
   intensities are rejected. The browser receives grayscale and binary mask
   bytes plus the scaled float32 intensity for each voxel. Normalize over
-  the full volume and threshold at 0.5, as in the quick start.
+  the full volume or series and threshold at 0.5, as in the quick start.
+- All planes share a zero-based frame index. Keep the selected spatial voxel,
+  window, binary mask threshold and zoom fixed across frames. Start paused.
+  Play loops from the last frame to the first. Pause on manual frame
+  selection or when the tab becomes hidden. Reset stops at frame zero.
+  A single-frame series has no playback controls.
+- Convert finite NIfTI seconds, milliseconds or microseconds to seconds
+  in Rust. With a positive interval and finite offset, show the offset plus
+  the frame index times the interval. Schedule playback using the nearest
+  millisecond for intervals from 1/30 s through 60 s. Use a labelled 2 fps
+  preview outside that range or for invalid or unavailable intervals.
+  Unknown and frequency units provide no timestamps. Playback is subject
+  to browser scheduling and rendering time.
 - Use snapshot spacing and orientation rules. Reject sheared grids, unknown
   units and missing or invalid transforms. For tilt over 0.01° on any axis,
   show native K (i across, j down), J (i across, k down) and I (j across,
@@ -299,7 +318,8 @@ roundoff. Copy the complete reference geometry to the output.
 - `series-info --voxel X Y Z` reports samples, population mean, standard
   deviation and their ratio (tSNR). A zero standard deviation yields
   undefined tSNR. Unknown timing units stay unknown. `fake --frames N`
-  increments the original seed for each frame with wrapping addition.
+  increments the original seed for each frame with wrapping addition
+  unless `--moving` selects a fixed background.
 - Optional `--bvals` and `--bvecs` go together. Require one nonnegative
   finite b-value and three finite vector components per frame, arranged
   in one and three rows respectively. Cap each sidecar at 4 MiB. Require

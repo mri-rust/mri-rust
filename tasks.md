@@ -154,8 +154,12 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
 - [x] **4D time series.** Bound full-series reads and support individual
   frame extraction. Report temporal signal-to-noise as undefined for zero
   variance. Label missing time units explicitly.
-- [ ] **4D playback.** Add a frame selector and timing-aware playback
-  to the website after extending the synthetic preview.
+- [x] **4D playback.** Open local series, scrub linked views and play
+  with recorded timing or a labelled preview rate. Recreate the synthetic
+  moving sphere with `mri fake --moving --frames 16 --shape 64,64,32 --seed 42`.
+- [ ] **Voxel signal plot.** Link a time course to the selected voxel and
+  frame. Compare against `series-info --voxel`, including constant signals,
+  unknown timing, long series and signed intensities.
 - [ ] **BIDS and diffusion metadata**. Resolve inherited
   sidecars. Gradient counts and directions are now checked against frames. Test conflicting
   metadata, missing fields, and coordinate conventions. Expose an allowlist
@@ -166,7 +170,7 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
   and unsupported encodings. Use synthetic fixtures and test that identifiers
   never reach diagnostics. Evaluate NIfTI-2, MGH/MGZ, NRRD, and MRtrix
   separately based on actual interoperability needs.
-- [x] **Local browser inspection**. Rust WebAssembly decodes bounded 3D
+- [x] **Local browser inspection**. Rust WebAssembly decodes bounded 3D and 4D
   NIfTI files in a worker. Offline browser tests verify a permuted,
   reflected landmark, coordinate readout, no network requests or saved
   browser state, and no filename in the URL or page.

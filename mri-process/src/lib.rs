@@ -22,8 +22,16 @@ impl Stats {
 
 /// Reject nonfinite data before any in-place operation.
 pub fn stats(volume: &Volume) -> Result<Stats, Error> {
+    sample_stats(volume.voxels())
+}
+
+/// Statistics over a nonempty, finite sample buffer, including a complete series.
+pub fn sample_stats(samples: &[f32]) -> Result<Stats, Error> {
+    if samples.is_empty() {
+        return Err(Error::Length);
+    }
     let (mut min, mut max, mut sum) = (f32::INFINITY, f32::NEG_INFINITY, 0_f64);
-    for &value in volume.voxels() {
+    for &value in samples {
         if !value.is_finite() {
             return Err(Error::NonFinite);
         }
@@ -34,7 +42,7 @@ pub fn stats(volume: &Volume) -> Result<Stats, Error> {
     Ok(Stats {
         min,
         max,
-        mean: sum / volume.voxels().len() as f64,
+        mean: sum / samples.len() as f64,
     })
 }
 

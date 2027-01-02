@@ -105,9 +105,59 @@ pub fn repeated(shape: [usize; 3], frames: usize, seed: u64) -> Result<mri_core:
     mri_core::Series::new(dimensions, data)
 }
 
+/// A stationary seeded phantom with a bright sphere travelling along the x axis.
+/// Frame zero starts at x = width / 4. The marker moves to its reflection and
+/// back once per loop. Each frame lasts 250 milliseconds.
+pub fn moving(shape: [usize; 3], frames: usize, seed: u64) -> Result<mri_core::Series, Error> {
+    let [w, h, d] = shape;
+    let dimensions = [w, h, d, frames];
+    let count = mri_core::series_count(dimensions)?;
+    let base = phantom(shape, seed)?;
+    let mut values = Vec::with_capacity(count);
+    let left = w / 4;
+    let travel = w - 1 - 2 * left;
+    let radius = w.min(h).min(d) / 10;
+    for frame in 0..frames {
+        let start = values.len();
+        values.extend_from_slice(base.voxels());
+        let phase = frame.min(frames - frame);
+        let x = left + (phase * travel + frames / 4) / (frames / 2).max(1);
+        let [y, z] = [h / 2, d / 2];
+        for k in z - radius..=z + radius {
+            for j in y - radius..=y + radius {
+                for i in x - radius..=x + radius {
+                    if i.abs_diff(x).pow(2) + j.abs_diff(y).pow(2) + k.abs_diff(z).pow(2)
+                        <= radius.pow(2)
+                    {
+                        values[start + i + w * (j + h * k)] = 200.;
+                    }
+                }
+            }
+        }
+    }
+    let mut series = mri_core::Series::new(dimensions, values)?;
+    series.timing = mri_core::Timing {
+        step: 250.,
+        offset: 0.,
+        units: 16,
+    };
+    Ok(series)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn moving_marker_loops_over_a_fixed_background() {
+        let data = moving([16, 12, 10], 8, 42).unwrap();
+        assert_eq!(data.timing.interval_seconds(), Some(0.25));
+        let left = data.signal([4, 6, 5]).unwrap();
+        assert_eq!(left[0], 200.);
+        assert!(left[4] < 100.);
+        assert_eq!(data.signal([11, 6, 5]).unwrap()[4], 200.);
+        assert_eq!(data.frame(1), data.frame(7));
+        assert!(moving([16, 12, 10], 0, 42).is_err());
+    }
     #[test]
     fn reproducible_and_spatial() {
         let a = phantom([9; 3], 0).unwrap();

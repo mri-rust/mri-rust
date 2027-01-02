@@ -28,5 +28,20 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     ];
     image.voxels_mut().fill(-10.);
     mri_nifti::write(directory.join("constant.nii"), &image)?;
+    let mut series = mri_core::Series::new(
+        [8, 8, 6, 3],
+        [0., 50., 100.]
+            .into_iter()
+            .flat_map(|level| std::iter::repeat_n(level, 8 * 8 * 6))
+            .collect(),
+    )?;
+    series.geometry = mri_fake::landmark_phantom([8, 8, 6], 0)?.geometry;
+    mri_nifti::write_series(directory.join("untimed.nii"), &series)?;
+    series.timing = mri_core::Timing {
+        step: 250.,
+        offset: -125.,
+        units: 16,
+    };
+    mri_nifti::write_series(directory.join("timed.nii.gz"), &series)?;
     Ok(())
 }

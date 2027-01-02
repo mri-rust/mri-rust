@@ -75,3 +75,7 @@ The normalization commands set values outside the mask to zero.
 Use `clean-mask` for component filtering or closing, `resample` to match a
 reference grid, and `bias-correct` for N4 in Rust. The 4D commands are `frame`, `series-info` and
 experimental `denoise`. Each accepts `--help` for its precise input contract.
+
+Use `mri fake --moving --frames 16 --shape 64,64,32 --seed 42 -o moving.nii.gz`
+to create the 4D viewer demo. Inspect its moving marker with
+`mri series-info moving.nii.gz --voxel 47 32 16`.

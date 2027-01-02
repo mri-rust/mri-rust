@@ -6,11 +6,14 @@ coronal, and sagittal views. Select a voxel to see its original intensity
 and the CLI commands for exporting the same slices.
 
 Choose **Open local file** in the [viewer](https://mri-rust.github.io/#viewer)
-to inspect a 3D NIfTI-1 file on your device. Tilted scans open in native
+to inspect a 3D or 4D NIfTI-1 file on your device. **Try 4D demo** plays
+a synthetic series with a moving sphere. Pause or drag the frame slider
+to inspect the same voxel over time. Tilted scans open in native
 I, J and K planes with RAS coordinates in millimetres. Adjust **Black**
 and **White** to change contrast across all three views. The Rust
 WebAssembly reader accepts `.nii` and `.nii.gz` up to 64 MiB and 8,388,608
-voxels with at most 1,024 per axis. It requires a valid unsheared transform
+samples across all frames with at most 1,024 voxels per spatial axis.
+It requires a valid unsheared transform
 and known units. [Local preview limits](spec/index.md#local-browser-preview)
 are separate from the CLI limits.
 
@@ -139,6 +142,17 @@ mri resample source.nii aligned.nii --reference target.nii --method linear
 
 ### Work with a 4D series
 
+Recreate the [4D viewer demo](https://mri-rust.github.io/#viewer) with the
+development build. The sphere reaches voxel (47, 32, 16) in frame 8 at 2 s.
+
+```sh
+mri fake --moving --frames 16 --seed 42 --shape 64,64,32 -o moving.nii.gz
+mri series-info moving.nii.gz --voxel 47 32 16
+mri snapshot moving.nii.gz frame.png --frame 8 --slice 16 --window 0 200
+```
+
+For an example with a fixed structure and varying noise, omit `--moving`.
+
 ```sh
 mri fake --frames 12 --seed 42 --shape 16,16,16 -o series.nii.gz
 mri series-info series.nii.gz --voxel 8 8 8
@@ -147,7 +161,7 @@ mri denoise series.nii.gz denoised.nii.gz --patch 5
 mri denoise series.nii.gz noise.nii --patch 5 --noise-only
 ```
 
-This example generates repeated noisy phantoms. For real diffusion data
+For real diffusion data
 use raw, unfiltered acquisitions before motion correction, interpolation or
 smoothing. **MP-PCA is experimental.** Check residuals for lost structure.
 The output keeps the input frame order. Pass `--bvals scan.bval --bvecs scan.bvec`

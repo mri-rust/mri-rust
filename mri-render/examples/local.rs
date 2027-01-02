@@ -1,7 +1,7 @@
 //! In-memory NIfTI viewer bridge. Compile for wasm32-wasip1.
 //! The host supplies a command byte separately from the selected file.
-use mri_core::Volume;
-use mri_process::{spacing_mm, spatial_info, stats, voxel_affine_mm};
+use mri_core::{Geometry, Timing};
+use mri_process::{sample_stats, spacing_mm, spatial_info, voxel_affine_mm};
 use mri_render::{IntensityWindow, Plane};
 use serde_json::json;
 use std::io::{self, Read, Write};
@@ -10,13 +10,18 @@ const MAX_FILE: u64 = 64 * 1024 * 1024;
 const MAX_SAMPLES: usize = 8 * 1024 * 1024;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
-fn preview(image: Volume) -> Result<Vec<u8>> {
-    let shape = image.shape();
+fn preview(
+    shape: [usize; 3],
+    geometry: &Geometry,
+    samples: &[f32],
+    timing: Option<Timing>,
+) -> Result<Vec<u8>> {
     if shape.iter().any(|&n| n > 1024) {
         return Err("axis limit".into());
     }
-    let spacing = spacing_mm(&image.geometry)?;
-    let info = spatial_info(&image.geometry, shape)?;
+    let frames = samples.len() / shape.iter().product::<usize>();
+    let spacing = spacing_mm(geometry)?;
+    let info = spatial_info(geometry, shape)?;
     // Keep tilted grids in storage order. Never attach anatomical labels
     // to an oblique plane or silently resample it.
     let native = info
@@ -26,7 +31,7 @@ fn preview(image: Volume) -> Result<Vec<u8>> {
     let (axes, reverse) = if native {
         ([0, 1, 2], [false; 3])
     } else {
-        let axial = Plane::Axial.view(&image)?;
+        let axial = Plane::Axial.view_grid(geometry, shape)?;
         (
             axial.axes,
             [
@@ -36,26 +41,41 @@ fn preview(image: Volume) -> Result<Vec<u8>> {
             ],
         )
     };
-    let world: Vec<u8> = voxel_affine_mm(&image.geometry)?
+    let world: Vec<u8> = voxel_affine_mm(geometry)?
         .into_iter()
         .flatten()
         .flat_map(f64::to_le_bytes)
         .collect();
-    let range = stats(&image)?;
+    // One range for all frames preserves changes in signal during playback.
+    let range = sample_stats(samples)?;
     let header = serde_json::to_vec(&json!({
         "shape": shape, "spacing": spacing, "axes": axes, "reverse": reverse,
-        "native": native, "world": world, "range": [range.min, range.max]
+        "native": native, "world": world, "range": [range.min, range.max],
+        "frames": frames, "series": timing.is_some(),
+        "interval": timing.and_then(Timing::interval_seconds),
+        "offset": timing.and_then(Timing::offset_seconds)
     }))?;
-    let mut result = Vec::with_capacity(4 + header.len() + image.voxels().len() * 6);
+    let mut result = Vec::with_capacity(4 + header.len() + samples.len() * 6);
     result.extend_from_slice(&(header.len() as u32).to_le_bytes());
     result.extend_from_slice(&header);
     let window = IntensityWindow::auto(range);
-    for &raw in image.voxels() {
+    for &raw in samples {
         result.push(window.gray(raw));
         result.push(if range.normalized(raw) >= 0.5 { 255 } else { 0 });
         result.extend_from_slice(&raw.to_le_bytes());
     }
     Ok(result)
+}
+
+fn demo() -> Result<Vec<u8>> {
+    let shape = [64, 64, 32];
+    let series = mri_fake::moving(shape, 16, 42)?;
+    preview(
+        shape,
+        &series.geometry,
+        series.voxels(),
+        Some(series.timing),
+    )
 }
 
 fn read<const N: usize>(input: &mut impl Read) -> io::Result<[u8; N]> {
@@ -111,13 +131,18 @@ fn main() -> io::Result<()> {
     let data = match read(&mut input)? {
         [0] => {
             let mut file = input.take(MAX_FILE + 1);
-            match mri_nifti::read_stream(&mut file, MAX_SAMPLES) {
-                Ok(image) if file.limit() > 0 => preview(image).unwrap_or_else(|_| vec![2]),
+            match mri_nifti::read_image_stream(&mut file, MAX_SAMPLES) {
+                Ok((header, samples)) if file.limit() > 0 => {
+                    let shape = [header.shape[0], header.shape[1], header.shape[2]];
+                    preview(shape, &header.geometry, &samples, header.timing)
+                        .unwrap_or_else(|_| vec![2])
+                }
                 _ => vec![1],
             }
         }
         [1] => coordinates(&mut input).unwrap_or_default(),
         [2] => contrast(&mut input).unwrap_or_default(),
+        [3] => demo().unwrap_or_default(),
         _ => vec![],
     };
     io::stdout().lock().write_all(&data)

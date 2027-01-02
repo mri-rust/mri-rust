@@ -120,6 +120,22 @@ fn four_dimensional_order_timing_and_frame_extraction() {
         }
         assert!(write_series(&file, &series).is_err());
         let bytes = fs::read(&file).unwrap();
+        let (header, samples) = mri_nifti::read_image_stream(bytes.as_slice(), 120).unwrap();
+        assert_eq!(samples, series.voxels());
+        assert_eq!(header.shape, series.shape());
+        assert_eq!(header.timing, Some(series.timing));
+        assert_eq!(header.geometry, series.geometry);
+        assert!(mri_nifti::read_stream(bytes.as_slice(), 120).is_err());
+        assert!(mri_nifti::read_image_stream(bytes.as_slice(), 119).is_err());
+        assert!(mri_nifti::read_image_stream(&bytes[..bytes.len() - 1], 120).is_err());
+        assert!(
+            mri_nifti::read_image_stream([bytes.as_slice(), &[0]].concat().as_slice(), 120)
+                .is_err()
+        );
+        if name == "series.nii" {
+            let error = mri_nifti::read_image_stream(&bytes[..348], 119).unwrap_err();
+            assert!(error.to_string().contains("voxel limit"));
+        }
         fs::write(&file, &bytes[..bytes.len() - 4]).unwrap();
         assert!(read_series(&file).is_err());
     }
@@ -199,6 +215,9 @@ fn stream_detection_limits_and_truncated_gzip() {
         write(&path, &v).unwrap();
         let bytes = fs::read(&path).unwrap();
         assert!(mri_nifti::read_stream(bytes.as_slice(), 4).unwrap() == v);
+        let (header, samples) = mri_nifti::read_image_stream(bytes.as_slice(), 4).unwrap();
+        assert_eq!(header.timing, None);
+        assert_eq!(samples, v.voxels());
         assert!(mri_nifti::read_stream(bytes.as_slice(), 3).is_err());
         assert!(mri_nifti::read_stream(&bytes[..bytes.len() - 1], 4).is_err());
         assert!(mri_nifti::read_stream([bytes.as_slice(), &[0]].concat().as_slice(), 4).is_err());

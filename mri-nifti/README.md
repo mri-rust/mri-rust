@@ -21,3 +21,8 @@ Use `read_stream(source, max_voxels)` with any Rust reader for a complete
 3D volume. It detects gzip from the first two bytes, checks the sample
 limit before decoding voxels and rejects truncated or trailing data.
 The caller can apply a separate byte limit to the input.
+
+`read_image_stream(source, max_samples)` accepts a complete 3D or 4D image.
+It returns a `Header` and a buffer of scaled float32 samples in x-fastest,
+frame-last order. The limit applies to the combined sample count across
+all frames. The same gzip and trailing-data checks apply.

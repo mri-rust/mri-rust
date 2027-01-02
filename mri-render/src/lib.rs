@@ -149,6 +149,11 @@ impl Plane {
 
     /// Resolve the same orientation and axis convention used by snapshots.
     pub fn view(self, image: &Volume) -> Result<View> {
+        self.view_grid(&image.geometry, image.shape())
+    }
+
+    /// Resolve the axes of a spatial grid without copying an image or a series frame.
+    pub fn view_grid(self, geometry: &mri_core::Geometry, shape: [usize; 3]) -> Result<View> {
         let native = |axes| {
             Ok(View {
                 axes,
@@ -164,7 +169,7 @@ impl Plane {
             Plane::Coronal => [0, 2, 1],
             Plane::Sagittal => [1, 2, 0],
         };
-        let info = spatial_info(&image.geometry, image.shape()).map_err(
+        let info = spatial_info(geometry, shape).map_err(
             |_| "anatomical planes need a valid transform, use --plane i, j or k for native slices",
         )?;
         if info

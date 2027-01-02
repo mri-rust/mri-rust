@@ -29,6 +29,25 @@ fn synthetic_pipeline() {
         String::from_utf8(result.stdout).unwrap()
     };
     assert!(run(&["fake", "--help"], true).contains("--seed"));
+    run(&["fake", "--moving"], false);
+    run(&["fake", "--moving", "--frames", "4", "--landmark"], false);
+    run(
+        &[
+            "fake",
+            "--moving",
+            "--frames",
+            "4",
+            "--shape",
+            "8,8,6",
+            "-o",
+            "motion.nii.gz",
+        ],
+        true,
+    );
+    let motion = mri_nifti::read_series(dir.path().join("motion.nii.gz")).unwrap();
+    assert_eq!(motion.timing.interval_seconds(), Some(0.25));
+    assert_eq!(motion.signal([2, 4, 3]).unwrap()[0], 200.);
+    assert_eq!(motion.signal([5, 4, 3]).unwrap()[2], 200.);
     run(&["fake", "--shape", "0,1,2"], false);
     run(&["fake", "--output", "x.dcm"], false);
     let args = ["fake", "--shape", "8,9,10", "--seed", "42"];

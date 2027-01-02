@@ -19,6 +19,28 @@ impl Default for Timing {
     }
 }
 
+impl Timing {
+    fn seconds(self, value: f32) -> Option<f64> {
+        let divisor = match self.units {
+            8 => 1.,
+            16 => 1_000.,
+            24 => 1_000_000.,
+            _ => return None,
+        };
+        value.is_finite().then_some(f64::from(value) / divisor)
+    }
+
+    /// Positive spacing in seconds. Frequency and unknown units have no time scale.
+    pub fn interval_seconds(self) -> Option<f64> {
+        self.seconds(self.step).filter(|step| *step > 0.)
+    }
+
+    /// Time of frame zero in seconds, including negative offsets when present.
+    pub fn offset_seconds(self) -> Option<f64> {
+        self.seconds(self.offset)
+    }
+}
+
 pub fn series_count([w, h, d, t]: [usize; 4]) -> Result<usize, Error> {
     if !(1..=32767).contains(&t) {
         return Err(Error::Dimensions);
@@ -85,5 +107,39 @@ impl Series {
         let mut volume = Volume::new([w, h, d], self.frame(index)?.to_vec()).ok()?;
         volume.geometry = self.geometry.clone();
         Some(volume)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::Timing;
+
+    #[test]
+    fn only_valid_time_intervals_have_a_duration() {
+        for (units, step) in [(8, 0.5), (16, 500.), (24, 500_000.)] {
+            let timing = Timing {
+                step,
+                units,
+                offset: -step,
+            };
+            assert_eq!(timing.interval_seconds(), Some(0.5));
+            assert_eq!(timing.offset_seconds(), Some(-0.5));
+        }
+        for units in [0, 32, 40, 48, 56] {
+            let timing = Timing {
+                units,
+                ..Timing::default()
+            };
+            assert_eq!(timing.interval_seconds(), None);
+            assert_eq!(timing.offset_seconds(), None);
+        }
+        for step in [0., -1., f32::INFINITY, f32::NAN] {
+            let timing = Timing {
+                step,
+                units: 8,
+                offset: f32::NAN,
+            };
+            assert_eq!(timing.interval_seconds(), None);
+            assert_eq!(timing.offset_seconds(), None);
+        }
     }
 }

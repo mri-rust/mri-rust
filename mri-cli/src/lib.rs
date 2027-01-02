@@ -41,9 +41,12 @@ enum Command {
         /// Place one intensity-200 marker at (width/2, height/4, depth/2) on an anisotropic grid
         #[arg(long, conflicts_with_all=["biased","frames"])]
         landmark: bool,
-        /// Generate a 4-D series with repeated structure and varying noise
+        /// Generate a 4-D series with varying noise unless --moving is set
         #[arg(long)]
         frames: Option<usize>,
+        /// Move a bright sphere through a fixed phantom at 250 ms per frame
+        #[arg(long, requires = "frames")]
+        moving: bool,
     },
     /// Inspect a 3-D volume or a 3-D/4-D header
     #[command(
@@ -150,13 +153,19 @@ fn execute(command: Command) -> Result<()> {
             biased,
             landmark,
             frames,
+            moving,
         } => {
             if biased {
                 write(output, &mri_fake::biased_phantom(shape.0)?.0)
             } else if landmark {
                 write(output, &mri_fake::landmark_phantom(shape.0, seed)?)
             } else if let Some(n) = frames {
-                mri_nifti::write_series(output, &mri_fake::repeated(shape.0, n, seed)?)
+                let series = if moving {
+                    mri_fake::moving(shape.0, n, seed)?
+                } else {
+                    mri_fake::repeated(shape.0, n, seed)?
+                };
+                mri_nifti::write_series(output, &series)
             } else {
                 write(output, &mri_fake::phantom(shape.0, seed)?)
             }
