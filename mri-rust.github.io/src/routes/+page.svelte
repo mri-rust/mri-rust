@@ -140,11 +140,11 @@ mri snapshot {source} sagittal.png \
     <div>
       <p class="eyebrow">Installation</p>
       <h2>Package channels</h2>
-      <p>Cargo is available now. Other channels require a separate release. See the <a href={repo + '/blob/main/INSTALL.md'}>installation guide</a> for setup.</p>
+      <p>Install with Cargo or Homebrew. See the <a href={repo + '/blob/main/INSTALL.md'}>installation guide</a> for other channels and development builds.</p>
     </div>
     <dl>
       <div><dt><strong>Cargo</strong></dt><dd><code>cargo install mri</code> installs the <a href="https://crates.io/crates/mri">published crate</a>.</dd></div>
-      <div><dt><strong>Homebrew</strong></dt><dd><code>brew install mri</code> after adding the project tap.</dd></div>
+      <div><dt><strong>Homebrew</strong></dt><dd><code>brew install mri-rust/tap/mri</code> installs from the <a href="https://github.com/mri-rust/homebrew-tap">public tap</a>.</dd></div>
       <div><dt><strong>Chocolatey</strong></dt><dd><code>choco install mri</code> from a feed with the Windows x64 package.</dd></div>
       <div><dt><strong>Scoop</strong></dt><dd><code>scoop install mri</code> after adding the project bucket.</dd></div>
       <div><dt><strong>APT</strong></dt><dd><code>sudo apt install mri</code> after configuring the signed Debian repository.</dd></div>

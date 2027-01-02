@@ -53,8 +53,12 @@ Ruby and dpkg-deb available to check the entire distribution.
   `cargo xtask winget`, then validates, installs, exercises and removes the
   portable command on Windows. Submit the tested `winget` artifact to
   `microsoft/winget-pkgs` under `manifests/m/mri-rust/mri/VERSION/`.
-- Homebrew maintainers copy `mri.rb` to `Formula/mri.rb` in
-  `mri-rust/homebrew-tap` and run `brew test mri` after installation.
+- Verify the release's `mri.rb` against `SHA256SUMS` and compare the
+  four platform digests before copying it to `Formula/mri.rb` in
+  [mri-rust/homebrew-tap](https://github.com/mri-rust/homebrew-tap).
+  The tap's install workflow exercises the fully qualified install on
+  Apple Silicon and the short name with formula-specific trust on Intel.
+  Both run `brew test mri`.
 - Scoop maintainers copy `mri.json` to `bucket/mri.json` in
   `mri-rust/scoop-bucket`.
 - Submit the exact tested `.nupkg` from the GitHub release to Chocolatey

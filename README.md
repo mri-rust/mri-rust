@@ -29,6 +29,8 @@ mri threshold scaled.nii mask.nii.gz --cutoff 0.5
 ```
 
 Install [mri from crates.io](https://crates.io/crates/mri) with Rust 1.99 or later. Use fresh filenames.
+Homebrew users can run `brew install mri-rust/tap/mri` from the
+[public tap](https://github.com/mri-rust/homebrew-tap).
 See [INSTALL.md](INSTALL.md) for Cargo, Homebrew, WinGet, Chocolatey, Scoop, and APT.
 
 ## Processing on the development branch

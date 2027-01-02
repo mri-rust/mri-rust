@@ -37,7 +37,7 @@ The standalone CLI crate can also be installed with
 
 ## Package channels
 
-Cargo is available now. WinGet and Chocolatey commands require approval
+Cargo and Homebrew are available now. WinGet and Chocolatey commands require approval
 of the respective community submissions. For direct downloads see the
 [GitHub releases](https://github.com/mri-rust/mri-rust/releases).
 
@@ -45,13 +45,37 @@ of the respective community submissions. For direct downloads see the
 | --- | --- | --- |
 | Cargo | Rust 1.99 or newer | `cargo install mri` |
 | WinGet | After community approval, Windows x64 | `winget install --id mri-rust.mri --exact` |
-| Homebrew | After the formula is published, run `brew tap mri-rust/tap` | `brew install mri` |
+| Homebrew | [Public MRI tap](https://github.com/mri-rust/homebrew-tap) | `brew install mri-rust/tap/mri` |
 | Chocolatey | Use a feed containing the approved package, or add the local feed below | `choco install mri` |
 | Scoop | After the bucket is published, run `scoop bucket add mri-rust https://github.com/mri-rust/scoop-bucket` | `scoop install mri` |
 | Debian and Ubuntu | Add a signed source as described below | `sudo apt install mri` |
 
 The project's binaries target Intel and Apple Silicon Macs, amd64 and arm64 Linux,
 and x64 Windows. See [packaging](packaging/README.md) to build these files.
+
+### Homebrew
+
+Use the fully qualified name to add the public tap and install MRI.
+No GitHub login is required.
+
+```sh
+brew install mri-rust/tap/mri
+mri --version
+brew test mri
+```
+
+For the short package name, review the [formula](https://github.com/mri-rust/homebrew-tap/blob/main/Formula/mri.rb)
+and trust just that formula. Skip the trust step on older versions of
+Homebrew that lack the command.
+
+```sh
+brew tap mri-rust/tap
+brew trust --formula mri-rust/tap/mri
+brew install mri
+```
+
+Homebrew installs the packaged release. Use the GitHub build above for
+commands under development.
 
 ### Local Windows package
 
