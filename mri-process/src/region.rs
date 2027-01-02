@@ -12,6 +12,50 @@ pub struct RegionStats {
     pub std_dev: f64,
 }
 
+/// Incremental population statistics for a sequence of finite samples.
+#[derive(Default)]
+pub struct RunningStats {
+    count: usize,
+    min: f32,
+    max: f32,
+    mean: f64,
+    m2: f64,
+}
+
+impl RunningStats {
+    /// Reject nonfinite samples without changing the accumulator.
+    pub fn push(&mut self, v: f32) -> Result<(), ProcessError> {
+        if !v.is_finite() {
+            return Err(ProcessError::NonFinite);
+        }
+        if self.count == 0 {
+            self.min = v;
+            self.max = v;
+        }
+        self.count += 1;
+        self.min = self.min.min(v);
+        self.max = self.max.max(v);
+        // Welford's online variance avoids subtracting two large, similar sums.
+        let delta = f64::from(v) - self.mean;
+        self.mean += delta / self.count as f64;
+        self.m2 += delta * (f64::from(v) - self.mean);
+        Ok(())
+    }
+
+    pub fn summary(&self) -> Result<RegionStats, ProcessError> {
+        if self.count == 0 {
+            return Err(ProcessError::EmptyRegion);
+        }
+        Ok(RegionStats {
+            count: self.count,
+            min: self.min,
+            max: self.max,
+            mean: self.mean,
+            std_dev: (self.m2 / self.count as f64).sqrt(),
+        })
+    }
+}
+
 /// A binary mask selects voxels equal to one. Never silently resample a mask.
 pub fn check_mask(image: &Volume, mask: &Volume) -> Result<(), ProcessError> {
     if image.shape() != mask.shape() || image.geometry != mask.geometry {
@@ -38,34 +82,15 @@ pub fn region_stats(image: &Volume, mask: Option<&Volume>) -> Result<RegionStats
     if let Some(m) = mask {
         check_mask(image, m)?;
     }
-    let mut count = 0;
-    let (mut min, mut max) = (f32::INFINITY, f32::NEG_INFINITY);
-    let (mut mean, mut m2) = (0., 0.);
+    let mut stats = RunningStats::default();
     for (i, &v) in image.voxels().iter().enumerate() {
-        if !v.is_finite() {
+        if selected(mask, i) {
+            stats.push(v)?;
+        } else if !v.is_finite() {
             return Err(ProcessError::NonFinite);
         }
-        if !selected(mask, i) {
-            continue;
-        }
-        count += 1;
-        min = min.min(v);
-        max = max.max(v);
-        // Welford's online variance avoids subtracting two large, similar sums.
-        let delta = f64::from(v) - mean;
-        mean += delta / count as f64;
-        m2 += delta * (f64::from(v) - mean);
     }
-    if count == 0 {
-        return Err(ProcessError::EmptyRegion);
-    }
-    Ok(RegionStats {
-        count,
-        min,
-        max,
-        mean,
-        std_dev: (m2 / count as f64).sqrt(),
-    })
+    stats.summary()
 }
 
 /// How to fit an intensity transform to a region.

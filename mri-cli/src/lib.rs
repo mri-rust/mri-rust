@@ -1,5 +1,6 @@
 //! Command-line tools for MRI volumes.
 mod advanced;
+mod batch;
 mod coords;
 mod info;
 mod roi;
@@ -63,6 +64,8 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Check multiple 3-D or 4-D images and emit one JSON line per input
+    Batch(batch::Batch),
     /// Inspect orientation or convert voxel and world coordinates using only the header
     Coords(coords::Coords),
     /// Measure an inclusive voxel box in a 3-D image or across all 4-D frames
@@ -147,6 +150,7 @@ fn parse_shape(s: &str) -> std::result::Result<Shape, String> {
 fn execute(command: Command) -> Result<()> {
     match command {
         Command::Advanced(command) => command.execute(),
+        Command::Batch(command) => command.execute(),
         Command::Coords(command) => command.execute(),
         Command::Roi(command) => command.execute(),
         Command::Snapshot(command) => command.execute(),

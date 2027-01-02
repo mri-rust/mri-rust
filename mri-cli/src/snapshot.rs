@@ -44,9 +44,7 @@ pub(super) struct Command {
 
 impl Command {
     pub(super) fn execute(self) -> Result<()> {
-        if self.output.extension().is_none_or(|s| s != "png") {
-            return Err("expected a .png output path".into());
-        }
+        let mut temp = new_png(&self.output)?;
         let plane = match self.plane {
             View::Axial => Plane::Axial,
             View::Coronal => Plane::Coronal,
@@ -73,14 +71,22 @@ impl Command {
             window,
         }
         .render(&image, mask.as_ref())?;
-        let dir = self
-            .output
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
-        let mut temp = tempfile::NamedTempFile::new_in(dir)?;
         preview.write_png(temp.as_file_mut())?;
         temp.persist_noclobber(self.output).map_err(|e| e.error)?;
         Ok(())
     }
+}
+
+pub(super) fn new_png(output: &Path) -> Result<tempfile::NamedTempFile> {
+    if output.extension().is_none_or(|s| s != "png") {
+        return Err("expected a .png output path".into());
+    }
+    if output.try_exists()? {
+        return Err("PNG output already exists".into());
+    }
+    let dir = output
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    Ok(tempfile::NamedTempFile::new_in(dir)?)
 }

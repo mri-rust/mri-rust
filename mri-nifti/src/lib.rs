@@ -74,6 +74,44 @@ pub fn read_frame(path: impl AsRef<Path>, index: usize) -> Result<Volume> {
     volume(&h, values)
 }
 
+/// Visit a 3-D image once or a 4-D series in frame order without retaining
+/// prior frames. Frame indices start at zero. Only commit results after this
+/// returns successfully, since a later frame or the gzip trailer can fail.
+pub fn visit_frames(
+    path: impl AsRef<Path>,
+    mut visit: impl FnMut(usize, &Volume) -> Result<()>,
+) -> Result<Header> {
+    let path = path.as_ref();
+    let compressed = suffix(path)? == ".nii.gz";
+    let mut source = BufReader::new(File::open(path)?);
+    if compressed {
+        let mut decoder = flate2::bufread::GzDecoder::new(&mut source);
+        let header = visit_stream(&mut decoder, &mut visit)?;
+        if source.read(&mut [0])? != 0 {
+            return Err("unexpected data after NIfTI gzip member".into());
+        }
+        Ok(header)
+    } else {
+        visit_stream(&mut source, &mut visit)
+    }
+}
+
+fn visit_stream(
+    input: &mut impl Read,
+    visit: &mut impl FnMut(usize, &Volume) -> Result<()>,
+) -> Result<Header> {
+    let (mut layout, header) = parse_header(input)?;
+    skip_to_data(input, &layout, 0)?;
+    layout.dim[0] = 3;
+    layout.dim[4] = 1;
+    for index in 0..header.shape.get(3).copied().unwrap_or(1) {
+        let frame = volume(&header, read_values(input, &layout)?)?;
+        visit(index, &frame)?;
+    }
+    finish(input)?;
+    Ok(header)
+}
+
 fn volume(h: &Header, values: Vec<f32>) -> Result<Volume> {
     let mut out = Volume::new(h.shape[..3].try_into()?, values)?;
     out.geometry = h.geometry.clone();
@@ -222,22 +260,38 @@ fn decode_stream(
     if samples > max_voxels {
         return Err("image exceeds the requested voxel limit".into());
     }
-    let skip = layout.vox_offset as u64 - 348
-        + (frame.unwrap_or(0) * n * layout.data_type()?.size_of()) as u64;
-    if io::copy(&mut input.by_ref().take(skip), &mut io::sink())? != skip {
-        return Err("truncated NIfTI header or preceding frames".into());
-    }
+    skip_to_data(&mut input, &layout, frame.unwrap_or(0) * n)?;
     if frame.is_some() {
         layout.dim[0] = 3;
         layout.dim[4] = 1;
     }
-    let raw = InMemNiftiVolume::from_reader(&mut input, &layout)?;
+    let values = read_values(&mut input, &layout)?;
+    if frame.is_none() {
+        finish(&mut input)?;
+    }
+    Ok((header, values))
+}
+
+fn skip_to_data(input: &mut impl Read, layout: &NiftiHeader, samples: usize) -> Result<()> {
+    let skip = layout.vox_offset as u64 - 348 + (samples * layout.data_type()?.size_of()) as u64;
+    if io::copy(&mut input.take(skip), &mut io::sink())? != skip {
+        return Err("truncated NIfTI header or preceding frames".into());
+    }
+    Ok(())
+}
+
+fn read_values(input: &mut impl Read, layout: &NiftiHeader) -> Result<Vec<f32>> {
+    let raw = InMemNiftiVolume::from_reader(input, layout)?;
+    let (values, _) = raw.into_ndarray::<f32>()?.into_raw_vec_and_offset();
+    Ok(values)
+}
+
+fn finish(input: &mut impl Read) -> Result<()> {
     // Reach the gzip trailer so a checksum failure is reported to the caller.
-    if frame.is_none() && input.read(&mut [0])? != 0 {
+    if input.read(&mut [0])? != 0 {
         return Err("unexpected data after NIfTI volume".into());
     }
-    let (values, _) = raw.into_ndarray::<f32>()?.into_raw_vec_and_offset();
-    Ok((header, values))
+    Ok(())
 }
 
 fn geometry(h: &NiftiHeader) -> Geometry {

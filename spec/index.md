@@ -89,6 +89,33 @@ coverage and remaining work.
   those indices, `signal`, `mean`, `std_dev` and `tsnr`. Zero variance
   gives JSON null for `tsnr`.
 
+## Batch quality checks
+
+- `mri batch` takes one or more files and prints a JSON line per input.
+  Preserve argument order and duplicates. Include zero-based `index` and
+  `ok`. Omit paths, descriptions and raw error messages. Only
+  `--include-filenames` adds the basename, which can contain identifiers.
+- Success includes the `info` header fields and dominant `orientation`
+  or null. By default, read one frame at a time under the existing sample
+  cap. Validate the complete payload and gzip trailer before reporting success.
+  Use Welford's algorithm across all scaled samples to report `stats` with
+  `count`, `min`, `max`, `mean` and population `std_dev`.
+  `--header-only` skips payload checks, statistics and world sampling.
+- `--world-mm X Y Z` reports the RAS point, nearest `voxel` and its
+  `signal` across all frames. Use nearest resampling's centre bounds and
+  tie rules. Inputs must already share a world space. No registration occurs.
+- `--sheet FILE.png` requires a point. Place up to 256 axial tiles in input
+  order across rows, with the column count rounded up from the square root
+  of the input count. Each 257 × 257 tile has a one-pixel border, R to the
+  right, A up, the specified point in the centre and black outside the scan.
+  `--pixel-mm` defaults to 1. `--frame` selects the zero-based `sheet_frame`
+  (default 0). Use each selected frame's intensity range unless a common
+  `--window LOW HIGH` is supplied. Never overwrite an existing PNG.
+- Failed inputs report an `error` code and get an X on the sheet. Codes
+  include `not_found`, `permission_denied`, `invalid_image`, `nonfinite`,
+  `invalid_geometry`, `outside_image` and `frame_out_of_range`. Continue
+  to the next input and return status 1 if any failed.
+
 ## Region processing on main
 
 - All operations reject nonfinite intensities before mutation and preserve

@@ -9,7 +9,10 @@ intensities. Descriptions and extensions are discarded. This does not anonymize 
 Use `read_series` and `write_series` for scalar 4D images. Timing, frame
 order and spatial geometry survive a rewrite. `read_frame(path, index)`
 extracts a zero-based frame without allocating voxel buffers for the other
-frames. Use a full series read to check the entire payload and gzip trailer.
+frames. Use `visit_frames(path, |index, frame| { /* ... */ Ok(()) })` to
+process an entire 3D image or 4D series one frame at a time. Wait for the
+returned header before committing results because a later read or gzip
+checksum can still fail.
 
 Use `read_header(path)` to inspect the shape, original scalar datatype,
 geometry and optional timing of a 3D or 4D input. This checks the 348-byte

@@ -27,6 +27,8 @@ test('all three planes show the same voxel with upward Y or Z', async ({ page })
   await selection(page,[32,96,20],'67.85');
   const example = page.locator('#inspect pre');
   await expect(example).toContainText('mri coords scan.nii.gz --voxel 32 96 20');
+  await expect(example).toContainText('mri batch scan.nii.gz smooth.nii.gz');
+  await expect(example).toContainText('--world-mm 32 96 20 --pixel-mm 0.5');
   await expect(example).toContainText('--plane coronal --slice 96');
   await expect(example).toContainText('--plane sagittal --slice 32');
   expect(await pixel(page,'Axial',32,31)).toBe(173);

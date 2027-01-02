@@ -96,6 +96,9 @@ mri snapshot moving.nii.gz frame.png \
         Use the <a href={repo + '/blob/main/INSTALL.md#directly-from-github'}>GitHub build</a> and the synthetic scan from the quick start.</p>
       <p>On this phantom, one step along X, Y, or Z moves 1 mm right, anterior, or superior (RAS).
         Mask mode keeps the original intensity in the readout.</p>
+      <p>Compare the original phantom with a smoothed copy using
+        <a href={repo + '/blob/main/spec/index.md#batch-quality-checks'}>mri batch</a>.
+        The two tiles share a scale and contrast window. Each is centred on the selected point.</p>
     </div>
     <pre><code><span># Zero-based voxel indices</span>
 mri coords scan.nii.gz --voxel {point.join(' ')}{boxCommand}
@@ -106,7 +109,13 @@ mri snapshot {source} axial.png \
 mri snapshot {source} coronal.png \
   --plane coronal --slice {point[1]} --window 0 {high}
 mri snapshot {source} sagittal.png \
-  --plane sagittal --slice {point[0]} --window 0 {high}</code></pre>
+  --plane sagittal --slice {point[0]} --window 0 {high}
+
+<span># Compare before and after smoothing</span>
+mri smooth scan.nii.gz smooth.nii.gz --fwhm-mm 4
+mri batch scan.nii.gz smooth.nii.gz \
+  --world-mm {point.join(' ')} --pixel-mm 0.5 \
+  --window 0 100 --sheet compare.png</code></pre>
   </section>
   {:else}
     <section id="inspect">

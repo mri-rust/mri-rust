@@ -52,6 +52,26 @@ samples, run `mri info` on a 3D volume or `mri series-info` on a 4D series.
 Use `--json` with `info`, `coords`, `stats`, `overlap` or `series-info`. See the
 [report fields](spec/index.md#inspection-and-json-reports).
 
+### Compare images at the same point
+
+Use `mri batch` to compare the quick-start phantom with a smoothed copy.
+Each line of the report describes one input, including its voxel indices
+and intensity at the selected world point. The axial tiles share a scale
+and window. Only compare scans already aligned in a common space.
+
+```sh
+mri smooth scan.nii.gz smooth.nii.gz --fwhm-mm 4
+mri batch scan.nii.gz smooth.nii.gz --world-mm 64 64 20 \
+  --pixel-mm 0.5 --window 0 100 --sheet compare.png > checks.jsonl
+```
+
+![Synthetic phantom before and after smoothing](spec/batch.png)
+
+Omit the sheet and point to check complete 3D or 4D files one frame at a
+time. Use `--header-only` for a quick inventory. A failed input keeps its
+position and the command exits 1 after processing the remaining scans.
+See [batch quality checks](spec/index.md#batch-quality-checks).
+
 ### Check a landmark in world coordinates
 
 ```sh

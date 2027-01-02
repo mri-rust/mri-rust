@@ -21,6 +21,8 @@ use mri_core::Volume;
 use mri_process::{check_mask, spacing_mm, spatial_info, stats};
 use std::io::Write;
 
+mod sheet;
+pub use sheet::ContactSheet;
 mod signal;
 pub use signal::SignalTrace;
 

@@ -36,6 +36,9 @@ on an orthogonal grid with known spatial units.
 
 ## Advanced operations on main
 
+- `RunningStats::default()` accumulates values with `push` and returns
+  population statistics with `summary`. Use `WorldLookup::new(&image)`
+  for repeated nearest voxel queries in RAS millimetres.
 - `VoxelBox::new(shape, a, b)` selects two inclusive zero-based voxel corners
   in either order. Use `mean_signal` for one spatial mean per frame and
   `mask` for a binary volume. Multiply `count()` by `voxel_volume_mm3(&geometry)?`

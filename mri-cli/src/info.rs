@@ -1,5 +1,5 @@
 //! Allowlisted reports. Keep input paths and free-text header fields out of stdout.
-use mri_nifti::{Result, read_header, read_with_header};
+use mri_nifti::{Header, Result, read_header, read_with_header};
 use serde_json::{Value, json};
 use std::{io::Write, path::Path};
 
@@ -22,6 +22,29 @@ pub(super) fn temporal_units(code: u8) -> &'static str {
     }
 }
 
+fn spatial_units(code: u8) -> &'static str {
+    match code {
+        1 => "m",
+        2 => "mm",
+        3 => "µm",
+        _ => "unknown units",
+    }
+}
+
+pub(super) fn header_json(header: &Header) -> Value {
+    let g = &header.geometry;
+    let mut report = json!({
+        "shape": header.shape, "datatype": header.datatype,
+        "spacing": g.spacing, "units": spatial_units(g.units),
+        "qform_code": g.qform_code, "sform_code": g.sform_code
+    });
+    if let Some(t) = header.timing {
+        report["timing"] =
+            json!({"step": t.step, "offset": t.offset, "units": temporal_units(t.units)});
+    }
+    report
+}
+
 pub(super) fn inspect(path: &Path, header_only: bool, json: bool) -> Result<()> {
     let (header, stats) = if header_only {
         (read_header(path)?, None)
@@ -29,28 +52,15 @@ pub(super) fn inspect(path: &Path, header_only: bool, json: bool) -> Result<()> 
         let (header, volume) = read_with_header(path)?;
         (header, Some(mri_process::stats(&volume)?))
     };
-    let g = header.geometry;
-    let units = match g.units {
-        1 => "m",
-        2 => "mm",
-        3 => "µm",
-        _ => "unknown units",
-    };
     if json {
-        let mut report = json!({
-            "shape": header.shape, "datatype": header.datatype,
-            "spacing": g.spacing, "units": units,
-            "qform_code": g.qform_code, "sform_code": g.sform_code
-        });
-        if let Some(t) = header.timing {
-            report["timing"] =
-                json!({"step": t.step, "offset": t.offset, "units": temporal_units(t.units)});
-        }
+        let mut report = header_json(&header);
         if let Some(s) = stats {
             report["stats"] = json!({"min":s.min,"max":s.max,"mean":s.mean});
         }
         return print_json(report);
     }
+    let g = header.geometry;
+    let units = spatial_units(g.units);
     let shape = header
         .shape
         .iter()

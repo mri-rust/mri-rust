@@ -26,6 +26,10 @@ require axis-aligned spatial transforms. Use `Plane::I`, `Plane::J` or
 `Plane::K` for native slices of an oblique volume. The corresponding
 wrapper feature is `mri/render`.
 
+For images in the same world space, create a `ContactSheet` with an RAS
+centre and millimetres per pixel. Use `place` on each frame of interest,
+`mark_failed` for unusable inputs and `write_png` for the complete sheet.
+
 For a 4D voxel time course, `SignalTrace::new(&samples, columns)` returns
 ordered frame indices for drawing a line and statistics from every frame.
 Long signals keep the endpoints and each block's extremes. Use the original

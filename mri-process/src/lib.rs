@@ -164,7 +164,7 @@ mod bias;
 pub use bias::{correct_bias, n4_field};
 mod resample;
 mod spatial;
-pub use resample::{Interpolation, resample};
+pub use resample::{Interpolation, WorldLookup, resample};
 pub use spatial::{
     SpatialForm, SpatialInfo, spatial_info, voxel_affine_mm, voxel_to_world, world_to_voxel,
 };
@@ -174,7 +174,8 @@ pub use roi::{VoxelBox, voxel_volume_mm3};
 mod smooth;
 
 pub use region::{
-    Fit, Normalization, Overlap, RegionStats, check_mask, normalize_with, overlap, region_stats,
+    Fit, Normalization, Overlap, RegionStats, RunningStats, check_mask, normalize_with, overlap,
+    region_stats,
 };
 pub use smooth::{smooth, spacing_mm};
 

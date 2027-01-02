@@ -55,6 +55,16 @@ fn big_endian_int16_with_scaling() {
     assert_eq!(header.datatype, "int16");
     assert_eq!(header.shape, [2, 1, 1]);
     assert_eq!(v.voxels(), &[3., 17.]);
+    let mut frames = 0;
+    let visited = mri_nifti::visit_frames(&path, |i, frame| {
+        assert_eq!(i, 0);
+        assert_eq!(frame.voxels(), &[3., 17.]);
+        frames += 1;
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(visited, header);
+    assert_eq!(frames, 1);
     let saved = dir.path().join("out.nii");
     write(&saved, &v).unwrap();
     assert_eq!(read(saved).unwrap().voxels(), v.voxels());
@@ -125,6 +135,22 @@ fn four_dimensional_order_timing_and_frame_extraction() {
         assert_eq!(header.shape, series.shape());
         assert_eq!(header.timing, Some(series.timing));
         assert_eq!(header.geometry, series.geometry);
+        let mut seen = 0;
+        let visited = mri_nifti::visit_frames(&file, |i, frame| {
+            assert_eq!(i, seen);
+            assert!(frame == &series.volume(i).unwrap());
+            seen += 1;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(seen, 5);
+        assert_eq!(visited, header);
+        let stopped = mri_nifti::visit_frames(&file, |i, _| {
+            assert_eq!(i, 0);
+            Err("stopped".into())
+        })
+        .unwrap_err();
+        assert_eq!(stopped.to_string(), "stopped");
         assert!(mri_nifti::read_stream(bytes.as_slice(), 120).is_err());
         assert!(mri_nifti::read_image_stream(bytes.as_slice(), 119).is_err());
         assert!(mri_nifti::read_image_stream(&bytes[..bytes.len() - 1], 120).is_err());
@@ -136,7 +162,10 @@ fn four_dimensional_order_timing_and_frame_extraction() {
             let error = mri_nifti::read_image_stream(&bytes[..348], 119).unwrap_err();
             assert!(error.to_string().contains("voxel limit"));
         }
+        fs::write(&file, [bytes.as_slice(), &[0]].concat()).unwrap();
+        assert!(mri_nifti::visit_frames(&file, |_, _| Ok(())).is_err());
         fs::write(&file, &bytes[..bytes.len() - 4]).unwrap();
+        assert!(mri_nifti::visit_frames(&file, |_, _| Ok(())).is_err());
         assert!(read_series(&file).is_err());
     }
 }

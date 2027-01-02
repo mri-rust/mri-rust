@@ -139,11 +139,10 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
   `snapshot --mask` rejects mismatched grids and nonbinary masks.
   Tests explicitly resample a translated mask with nearest neighbours
   and verify the label set, outside padding and overlay pixels.
-- [ ] **Batch quality checks** (`mri-cli`, medium).
-  Generate deterministic JSON Lines summaries and optional contact sheets
-  for several inputs. Keep a fixed world location when comparing volumes.
-  Test duplicate basenames, unreadable files, partial failures, bounded
-  memory, and explicit opt-in for filenames in reports.
+- [x] **Batch quality checks.** `mri batch` streams frames and writes JSON
+  Lines plus optional axial contact sheets at a fixed RAS point. Check
+  duplicate basenames, filename opt-in, missing files, axis permutations,
+  reflected grids, late checksum errors and failed tile positions.
 - [ ] **Terminal preview** (optional CLI feature, medium).
   Evaluate a simple text-mode preview over SSH before adding terminal-specific
   graphics. Reuse slice rendering. Test narrow terminals, redirected output,

@@ -31,6 +31,18 @@ Header-only mode accepts 3D and 4D inputs. It skips intensity statistics
 and cannot detect a truncated voxel payload. Each successful JSON command
 prints one object to standard output. Diagnostics go to standard error.
 
+## Batch checks on main
+
+```sh
+mri batch *.nii.gz --header-only
+mri batch data.nii.gz data.nii --world-mm 64 64 32 --sheet checks.png > checks.jsonl
+```
+
+Each input gets a JSON line with a zero-based index, including failures.
+The default checks all frames. Add `--include-filenames` only if basenames
+are safe to disclose. Use a common world point only on aligned scans.
+See [batch quality checks](../spec/index.md#batch-quality-checks).
+
 ## Coordinates on main
 
 ```sh
