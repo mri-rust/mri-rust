@@ -33,12 +33,12 @@ Homebrew users can run `brew install mri-rust/tap/mri` from the
 [public tap](https://github.com/mri-rust/homebrew-tap).
 See [INSTALL.md](INSTALL.md) for Cargo, Homebrew, WinGet, Chocolatey, Scoop, and APT.
 
-## Processing on the development branch
+## Processing in MRI 0.3.0
 
 ### Simulate fluid-attenuated inversion recovery
 
 Try the [interactive FLAIR example](https://mri-rust.github.io/#flair)
-or use the [GitHub build](INSTALL.md#directly-from-github) to compare two
+or use the [CLI](INSTALL.md) to compare two
 inversion times on the same synthetic phantom.
 
 ```sh
@@ -104,8 +104,7 @@ every reading at the delay being tested.
 
 ### Inspect an image without reading its voxels
 
-The 0.3 development version can inspect a 3D or 4D header and produce a
-single JSON object for scripts. Use the [GitHub build](INSTALL.md#directly-from-github).
+Inspect a 3D or 4D header and produce a single JSON object for scripts.
 
 ```sh
 mri fake --shape 16,18,20 --frames 6 -o series.nii.gz
@@ -155,7 +154,7 @@ axis directions, spacing, and tilt using just the 3D or 4D header.
 
 ### Preview an image in the terminal
 
-Use the [development build](INSTALL.md#directly-from-github) to inspect
+Use the [CLI](INSTALL.md) to inspect
 an image over SSH or save a plain-text preview.
 
 ```sh
@@ -170,7 +169,7 @@ window as a PNG. Small features can disappear at terminal resolution.
 
 ### Export a slice or montage
 
-The [development build](INSTALL.md#directly-from-github) can write a PNG
+The [CLI](INSTALL.md) can write a PNG
 from a 3D image or a selected 4D frame. This example highlights the
 synthetic voxels with intensity 92 or greater.
 
@@ -189,9 +188,6 @@ select the first frame. See the [display conventions](spec/index.md#png-snapshot
 
 ### Compare regions
 
-The following commands are new since crates.io 0.1.0. Cargo fetches the
-[Rust itk dependency](https://github.com/itk-rust/itk-rust) for N4. Build with
-`cargo build --release --locked -p mri` and use the resulting binary.
 The example compares two thresholds on the same synthetic image.
 
 ```sh
@@ -248,7 +244,7 @@ mri resample source.nii aligned.nii --reference target.nii --method linear
 ### Work with a 4D series
 
 Recreate the [4D viewer demo](https://mri-rust.github.io/#viewer) with the
-development build. The sphere reaches voxel (47, 32, 16) in frame 8 at 2 s.
+CLI. The sphere reaches voxel (47, 32, 16) in frame 8 at 2 s.
 Select that voxel in the demo and compare the graph with `series-info`.
 The mean, population standard deviation and temporal signal-to-noise ratio
 use every frame, independent of contrast and mask settings.
@@ -276,7 +272,7 @@ contribute to the result. No motion correction is applied.
 To measure a region in the demo, choose **Start region** at the centre
 (32, 32, 16), move the crosshair to (30, 30, 14) and choose **Measure**.
 The plot shows the mean of all 27 voxels in each frame. Reproduce it
-with the development CLI and save the selection as a 3D binary mask.
+with the CLI and save the selection as a 3D binary mask.
 
 ```sh
 mri roi moving.nii.gz --from 32 32 16 --to 30 30 14 --mask-output box.nii.gz --json
@@ -313,12 +309,12 @@ and [our algorithm and limits](spec/index.md#diffusion-series).
 | [mri-flair](mri-flair/) | `flair` | Inversion recovery curves and synthetic FLAIR images |
 | [mri-cli](mri-cli/) | `cli` | Argument parsing and command implementations |
 
-The development wrapper enables all six features by default.
+The wrapper enables all six features by default.
 Library users can disable defaults and enable only the features they need.
 
 ```toml
 [dependencies]
-mri = { version = "0.1", default-features = false, features = ["fake", "nifti", "process"] }
+mri = { version = "0.3", default-features = false, features = ["fake", "nifti", "process"] }
 ```
 
 ```rust
@@ -332,8 +328,8 @@ fn main() -> mri::nifti::Result<()> {
 
 ## Scope and data handling
 
-The crates.io 0.1.0 release supports single-file 3D scalar NIfTI-1 images.
-The development branch also supports 4D series. The in-memory limit is
+MRI 0.3.0 supports single-file scalar NIfTI-1 volumes and 4D series.
+The in-memory limit is
 134,217,728 samples for a complete image or one frame. Streaming commands
 such as `temporal`, `series-info` and `roi` accept up to 2,147,483,648
 samples across frames. NIfTI output is float32 with spatial

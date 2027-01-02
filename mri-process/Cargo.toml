@@ -13,7 +13,7 @@ keywords = ["mri", "nifti", "neuroimaging"]
 workspace = true
 
 [dependencies]
-mri-core = { version = "0.3.0-dev.1", path = "../mri-core" }
+mri-core = { version = "0.3.0", path = "../mri-core" }
 nalgebra = { version = "0.33", default-features = false, features = ["std"] }
-itk = { version = "0.1.0", git = "https://github.com/itk-rust/itk-rust.git", rev = "309489a2c769cba4c3c4240ac423211c2ab9eed0", default-features = false }
+itk = { version = "=0.1.0", default-features = false }
 rustfft = { version = "6.4", default-features = false }

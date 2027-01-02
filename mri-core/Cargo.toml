@@ -1,6 +1,6 @@
 [package]
 name = "mri-core"
-description = "Three-dimensional MRI volumes and spatial metadata"
+description = "3D MRI volumes, 4D series and spatial metadata"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

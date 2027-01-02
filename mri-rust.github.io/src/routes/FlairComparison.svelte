@@ -68,7 +68,7 @@
       <summary>Reproduce in the CLI</summary>
       <p>RMSE is the root mean square error in the table’s intensity units.
         <a href={'data:text/tab-separated-values;charset=utf-8,'+encodeURIComponent(report.table)}
-          download="flair.tsv">Download the table</a> and run the GitHub build.</p>
+          download="flair.tsv">Download the table</a> and run MRI 0.3.0.</p>
       <code>mri flair compare --table flair.tsv \
   --t1-ms 4000 --t2-ms 2000 \
   --inversion-factor {percent/100} \

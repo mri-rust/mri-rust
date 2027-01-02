@@ -34,7 +34,7 @@ standard deviation. Masks must be binary with identical shape and geometry.
 `smooth(&mut image, 2.)` applies a 2 mm FWHM Gaussian to continuous data
 on an orthogonal grid with known spatial units.
 
-## Advanced operations on main
+## Advanced operations
 
 - `TemporalMap::new(TemporalStatistic::StdDev, &first)` starts a map of
   population standard deviations across frames. Call `push(&frame)` on

@@ -58,7 +58,7 @@
 
 <section id="flair" aria-labelledby="flair-title">
   <div>
-    <p class="eyebrow">Synthetic MRI · Development branch</p>
+    <p class="eyebrow">Synthetic MRI · MRI 0.3.0</p>
     <h2 id="flair-title">Explore FLAIR</h2>
     <p>Fluid-attenuated inversion recovery uses the delay after an inversion pulse to suppress fluid signal. Move the inversion time (TI) to see the two cavities darken and brighten again.</p>
     <p>Lower the <strong>inversion factor</strong> from 1.00 to 0.80. The delay stays fixed and some fluid signal returns. Choose <strong>Null fluid</strong> to find the new delay where the curve crosses zero.</p>
@@ -122,7 +122,7 @@
           {/each}
         </div>
       </div>
-      <pre><code><span># Recreate with the GitHub build</span>
+      <pre><code><span># Recreate with MRI 0.3.0</span>
 mri fake --flair{ti ? ' --ti-ms '+ti : ''}{percent === 100 ? '' : ' \\\n  --inversion-factor '+percent/100} \
   --shape 128,128,41 -o flair.nii.gz</code></pre>
     {:else}

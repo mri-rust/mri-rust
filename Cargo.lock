@@ -336,7 +336,8 @@ checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 [[package]]
 name = "itk"
 version = "0.1.0"
-source = "git+https://github.com/itk-rust/itk-rust.git?rev=309489a2c769cba4c3c4240ac423211c2ab9eed0#309489a2c769cba4c3c4240ac423211c2ab9eed0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ed1db1bd421d9740e97d0c7c63134a80881fdd193564b59d7c007d13f43ee525"
 dependencies = [
  "itk-core",
 ]
@@ -344,7 +345,8 @@ dependencies = [
 [[package]]
 name = "itk-core"
 version = "0.1.0"
-source = "git+https://github.com/itk-rust/itk-rust.git?rev=309489a2c769cba4c3c4240ac423211c2ab9eed0#309489a2c769cba4c3c4240ac423211c2ab9eed0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6965d0cdd3d8be571dfb9dd3a24eff72c4df975b6205e4af511bfc7b0d9b5c5e"
 
 [[package]]
 name = "itoa"
@@ -402,7 +404,7 @@ dependencies = [
 
 [[package]]
 name = "mri"
-version = "0.3.0-dev.1"
+version = "0.3.0"
 dependencies = [
  "mri-cli",
  "mri-core",
@@ -415,7 +417,7 @@ dependencies = [
 
 [[package]]
 name = "mri-cli"
-version = "0.3.0-dev.1"
+version = "0.3.0"
 dependencies = [
  "clap",
  "mri-core",
@@ -432,11 +434,11 @@ dependencies = [
 
 [[package]]
 name = "mri-core"
-version = "0.3.0-dev.1"
+version = "0.3.0"
 
 [[package]]
 name = "mri-fake"
-version = "0.3.0-dev.1"
+version = "0.3.0"
 dependencies = [
  "mri-core",
  "mri-flair",
@@ -444,14 +446,14 @@ dependencies = [
 
 [[package]]
 name = "mri-flair"
-version = "0.3.0-dev.1"
+version = "0.3.0"
 dependencies = [
  "mri-core",
 ]
 
 [[package]]
 name = "mri-nifti"
-version = "0.3.0-dev.1"
+version = "0.3.0"
 dependencies = [
  "flate2",
  "mri-core",
@@ -462,7 +464,7 @@ dependencies = [
 
 [[package]]
 name = "mri-process"
-version = "0.3.0-dev.1"
+version = "0.3.0"
 dependencies = [
  "itk",
  "mri-core",
@@ -472,7 +474,7 @@ dependencies = [
 
 [[package]]
 name = "mri-render"
-version = "0.3.0-dev.1"
+version = "0.3.0"
 dependencies = [
  "mri-core",
  "mri-fake",
@@ -943,7 +945,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.3.0-dev.1"
+version = "0.3.0"
 dependencies = [
  "flate2",
  "serde_json",

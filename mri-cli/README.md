@@ -17,7 +17,7 @@ mri threshold scaled.nii mask.nii.gz --cutoff 0.5
 
 Use new output filenames. Existing files are never replaced.
 
-## FLAIR simulation on main
+## FLAIR simulation
 
 ```sh
 mri fake --flair -o direct.nii.gz
@@ -40,7 +40,7 @@ All FLAIR commands accept `--inversion-factor` between 0 (excluded) and
 inversion times. The JSON includes signed signal and magnitude at each
 sample, plus the analytic tissue null even when it falls outside the range.
 
-## Phantom comparisons on main
+## Phantom comparisons
 
 Use a headerless table of inversion time in milliseconds and magnitude
 separated by whitespace. Use `--table -` to read standard input.
@@ -83,7 +83,7 @@ one intensity scale. Each repeat of a reserved
 delay stays out of calibration. The JSON report separates calibration
 and held-out errors and lists residuals in input order.
 
-## Inspection on main
+## Inspection
 
 ```sh
 mri info data.nii.gz --header-only --json
@@ -97,7 +97,7 @@ Header-only mode accepts 3D and 4D inputs. It skips intensity statistics
 and cannot detect a truncated voxel payload. Each successful JSON command
 prints one object to standard output. Diagnostics go to standard error.
 
-## Batch checks on main
+## Batch checks
 
 ```sh
 mri batch *.nii.gz --header-only
@@ -109,7 +109,7 @@ The default checks all frames. Add `--include-filenames` only if basenames
 are safe to disclose. Use a common world point only on aligned scans.
 See [batch quality checks](../spec/index.md#batch-quality-checks).
 
-## Coordinates on main
+## Coordinates
 
 ```sh
 mri coords data.nii.gz
@@ -124,7 +124,7 @@ voxel centres. Supply either a zero-based voxel position or a world point
 in millimetres. Neither is rounded or clipped to the image bounds.
 See the [coordinate conventions](../spec/index.md#coordinate-inspection).
 
-## Terminal preview on main
+## Terminal preview
 
 ```sh
 mri preview data.nii --plane sagittal --slice 12
@@ -138,7 +138,7 @@ or `--height` (1–256). Bright pixels use dense characters. An `X` means
 the character overlaps the mask, even if only partly. No header or path
 is included. The image itself may still contain identifying details.
 
-## PNG snapshots on main
+## PNG snapshots
 
 ```sh
 mri snapshot data.nii slice.png --plane sagittal --slice 12
@@ -152,7 +152,7 @@ geometry and shape. If the images are already aligned in world space,
 use `mri resample mask.nii aligned.nii --reference data.nii --method nearest`
 to sample a mask on the image grid. See the [display conventions](../spec/index.md#png-snapshots).
 
-## Processing on main
+## Processing
 
 ```sh
 mri stats data.nii --mask mask.nii.gz
@@ -170,7 +170,7 @@ Use `clean-mask` for component filtering or closing, `resample` to match a
 reference grid, and `bias-correct` for N4 in Rust. The 4D commands include
 `frame`, `series-info`, `temporal` and experimental `denoise`.
 
-## Streaming 4D measurements on main
+## Streaming 4D measurements
 
 ```sh
 mri temporal series.nii.gz mean.nii.gz

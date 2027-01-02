@@ -13,5 +13,5 @@ keywords = ["mri", "nifti", "neuroimaging"]
 workspace = true
 
 [dependencies]
-mri-core = { version = "0.3.0-dev.1", path = "../mri-core" }
-mri-flair = { version = "0.3.0-dev.1", path = "../mri-flair" }
+mri-core = { version = "0.3.0", path = "../mri-core" }
+mri-flair = { version = "0.3.0", path = "../mri-flair" }

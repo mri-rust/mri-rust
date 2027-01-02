@@ -18,6 +18,7 @@
   const source = $derived(mask ? 'mask.nii.gz' : 'scan.nii.gz');
   const high = $derived(mask ? 1 : 100);
   const repo = 'https://github.com/mri-rust/mri-rust';
+  const release = repo + '/releases/tag/mri-v0.3.0';
   const crates = [
     ['mri','Use one import and choose which features to include.'],
     ['mri-core','Store 3D volumes and 4D series with spatial metadata.'],
@@ -51,7 +52,7 @@
 <main id="main" class="wrap">
   <section class="hero">
     <div>
-      <p class="eyebrow">Rust libraries &amp; CLI</p>
+      <p class="eyebrow">Rust libraries &amp; CLI · <a href={release}>v0.3.0</a></p>
       <h1>Work with MRI<br/>images in Rust<span>.</span></h1>
       <p class="intro">Read, write, and process NIfTI images. Explore a synthetic phantom, open a local 3D scan or play a 4D series in three linked views.</p>
       <div class="actions"><a class="primary" href="#start">Get started ↓</a><a href="#library">Rust example →</a></div>
@@ -80,9 +81,9 @@ mri threshold scaled.nii mask.nii.gz --cutoff 0.5</code></pre>
   {#if demo}
     <section id="inspect">
       <div>
-        <p class="eyebrow">Development branch</p>
+        <p class="eyebrow">MRI 0.3.0</p>
         <h2>Recreate the 4D demo</h2>
-        <p>Use the <a href={repo + '/blob/main/INSTALL.md#directly-from-github'}>GitHub build</a> to move a bright sphere through a fixed phantom. Each of the 16 frames lasts 250 ms. Pause to export the current slice with a fixed grayscale window.</p>
+        <p>Use the <a href="#install">CLI</a> to move a bright sphere through a fixed phantom. Each of the 16 frames lasts 250 ms. Pause to export the current slice with a fixed grayscale window.</p>
         <p>Move the crosshair to choose a voxel. Select <strong>Max</strong> to jump to its highest intensity. Use <strong>Start region</strong>, move to the opposite corner and select <strong>Measure</strong> to graph the average signal and generate a command to save the region as a mask.</p>
         <p>To see the path of the moving sphere, run <code>mri temporal</code> below. The resulting 3D map shows the standard deviation of each voxel over all 16 frames. The background stays constant and appears black.</p>
       </div>
@@ -101,10 +102,10 @@ mri preview sd.nii.gz --slice {point[2]}</code></pre>
   {:else if !local}
   <section id="inspect">
     <div>
-      <p class="eyebrow">Development branch</p>
+      <p class="eyebrow">MRI 0.3.0</p>
       <h2>Recreate your selection</h2>
       <p>Move the crosshair in the <a href="#viewer">viewer</a> to update these commands.
-        Use the <a href={repo + '/blob/main/INSTALL.md#directly-from-github'}>GitHub build</a> and the synthetic scan from the quick start.</p>
+        Use the <a href="#install">CLI</a> and the synthetic scan from the quick start.</p>
       <p>On this phantom, one step along X, Y, or Z moves 1 mm right, anterior, or superior (RAS).
         Mask mode keeps the original intensity in the readout.</p>
       <p>Compare the original phantom with a smoothed copy using
@@ -159,10 +160,10 @@ mri batch scan.nii.gz smooth.nii.gz \
   </section>
   <section id="crates">
     <div><p class="eyebrow">Reference</p><h2>Crate directory</h2>
-      <p>Explore the development branch. Choose the wrapper or depend on individual crates.</p></div>
+      <p>Choose the wrapper or depend on individual crates. Each link opens the corresponding package on crates.io.</p></div>
     <dl>
       {#each crates as [name, description]}
-        <div><dt><a href={repo + '/tree/main/' + name}>{name} ↗</a></dt><dd>{description}</dd></div>
+        <div><dt><a href={'https://crates.io/crates/' + name}>{name} ↗</a></dt><dd>{description}</dd></div>
       {/each}
     </dl>
   </section>
@@ -177,14 +178,14 @@ mri batch scan.nii.gz smooth.nii.gz \
       <div><dt><strong>Homebrew</strong></dt><dd><code>brew install mri-rust/tap/mri</code> installs from the <a href="https://github.com/mri-rust/homebrew-tap">public tap</a>.</dd></div>
       <div><dt><strong>Chocolatey</strong></dt><dd><code>choco install mri</code> installs the latest <a href="https://community.chocolatey.org/packages/mri">approved Windows x64 release</a>.</dd></div>
       <div><dt><strong>WinGet</strong></dt><dd>Once <a href="https://github.com/microsoft/winget-pkgs/pull/524769">Microsoft publishes the package</a>, run <code>winget install --id mri-rust.mri --exact</code> on Windows x64.</dd></div>
-      <div><dt><strong>Scoop</strong></dt><dd><code>scoop install mri</code> after adding the project bucket.</dd></div>
-      <div><dt><strong>APT</strong></dt><dd><code>sudo apt install mri</code> after configuring the signed Debian repository.</dd></div>
+      <div><dt><strong>Scoop</strong></dt><dd>Follow the <a href="https://github.com/mri-rust/scoop-bucket">bucket setup</a>, then run <code>scoop install mri</code>.</dd></div>
+      <div><dt><strong>Debian / Ubuntu</strong></dt><dd>Download the <a href={release}>amd64 or arm64 .deb</a> and install the local file with <code>sudo apt install ./mri_0.3.0_amd64.deb</code> or the arm64 equivalent.</dd></div>
     </dl>
   </section>
   <section>
     <div><p class="eyebrow">File formats</p><h2>What survives a rewrite?</h2></div>
     <div><p>Use <code>mri convert scan.nii scan.nii.gz</code> to write scaled float32 values with the original spacing, spatial units, qform, and sform. Free text and extensions are omitted.</p>
-      <p>The crates.io 0.1.0 release reads single-file, 3D scalar NIfTI-1 images. The development branch also handles 4D series. DICOM and paired files are outside the current scope. Use synthetic data for examples. The tools have no clinical validation and do not anonymize images.</p></div>
+      <p>MRI 0.3.0 reads single-file 3D and 4D scalar NIfTI-1 images. DICOM and paired files are outside the current scope. Use synthetic data for examples. The tools have no clinical validation and do not anonymize images.</p></div>
   </section>
 </main>
 <Footer label="Site footer"><div class="wrap head"><strong>MRI Rust</strong><span>MIT License</span></div></Footer>

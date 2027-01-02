@@ -21,8 +21,8 @@ mri fake --help
 
 ## From the checkout
 
-Use Rust 1.99 or newer. Cargo fetches a pinned public revision of the
-Rust `itk` and `itk-core` crates. Run in the directory containing the MRI
+Use Rust 1.99 or newer. Cargo fetches the Rust `itk` and `itk-core`
+crates from crates.io. Run in the directory containing the MRI
 workspace Cargo.toml.
 
 ```sh
@@ -49,8 +49,8 @@ for updates awaiting review. For direct downloads see the
 | WinGet | Windows x64, once [Microsoft publishes the package](https://github.com/microsoft/winget-pkgs/pull/524769) | `winget install --id mri-rust.mri --exact` |
 | Homebrew | [Public MRI tap](https://github.com/mri-rust/homebrew-tap) | `brew install mri-rust/tap/mri` |
 | Chocolatey | Windows x64, [Chocolatey Community Repository](https://community.chocolatey.org/packages/mri) or the local feed below | `choco install mri` |
-| Scoop | After the bucket is published, run `scoop bucket add mri-rust https://github.com/mri-rust/scoop-bucket` | `scoop install mri` |
-| Debian and Ubuntu | Add a signed source as described below | `sudo apt install mri` |
+| Scoop | `scoop bucket add mri-rust https://github.com/mri-rust/scoop-bucket` | `scoop install mri` |
+| Debian and Ubuntu | Download the [amd64 or arm64 package](https://github.com/mri-rust/mri-rust/releases/tag/mri-v0.3.0) | `sudo apt install ./mri_0.3.0_amd64.deb` or the arm64 equivalent |
 
 The project's binaries target Intel and Apple Silicon Macs, amd64 and arm64 Linux,
 and x64 Windows. See [packaging](packaging/README.md) to build these files.
@@ -101,9 +101,10 @@ choco install mri --source=mri-local
 ### Debian and Ubuntu
 
 For a single downloaded package, verify its checksum and use
-`sudo apt install ./mri_0.1.0_amd64.deb` or the arm64 equivalent.
+`sudo apt install ./mri_0.3.0_amd64.deb` or `sudo apt install ./mri_0.3.0_arm64.deb`.
 
-For updates through APT, first obtain the repository URL and signing key
+The project currently distributes standalone packages. For updates from
+a signed APT mirror, first obtain the repository URL and signing key
 fingerprint from the maintainer through a trusted channel. Set `MRI_APT_URL`
 to the repository URL without a trailing slash. Verify the displayed
 fingerprint before installing the key.

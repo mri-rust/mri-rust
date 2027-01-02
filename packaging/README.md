@@ -6,22 +6,21 @@ together. Run `cargo xtask ci` before a binary release.
 
 ## Cargo
 
-Run `cargo package --workspace --locked` before publishing to crates.io.
-This requires the pinned Rust `itk` dependency to be available on crates.io.
-Publish in dependency order, waiting for the index between packages.
+Run `cargo package --workspace --exclude xtask --locked` before publishing.
+The Rust `itk` dependency is pinned to a crates.io release with its default
+features disabled. Use Cargo workspace publishing for the eight public crates.
 The wrapper includes a binary that delegates to the CLI library, so
 `cargo install mri` installs a command named `mri`.
 
 ```sh
-for crate in mri-core mri-fake mri-process mri-nifti mri-cli mri; do
-  cargo publish --locked -p "$crate" || exit 1
-done
+cargo publish --locked --workspace --exclude xtask --dry-run
+cargo publish --locked --workspace --exclude xtask
 ```
 
 ## Binary releases
 
 Dispatch the Packages workflow manually to obtain a test artifact. Pushing
-a matching tag such as `mri-v0.1.0` builds the same packages and creates a
+a matching tag such as `mri-v0.3.0` builds the same packages and creates a
 GitHub release. The workflow does not publish to other registries.
 
 For local builds use the corresponding Rust toolchain and

@@ -40,6 +40,10 @@ jobs:
           else
             "$command" fake --shape 4,5,6
             "$command" info phantom.nii.gz
+            "$command" fake --moving --frames 4 --shape 16,16,8 -o moving.nii
+            "$command" temporal moving.nii sd.nii --stat std-dev
+            "$command" preview sd.nii --width 16 --height 8
+            "$command" flair compare --table mri-render/examples/flair.tsv --t1-ms 4000 --t2-ms 2000 --inversion-factor 0.8 --leave-one-ti-out
           fi
           cargo xtask package "$KEY"
       - if: runner.os == 'Windows'
@@ -93,4 +97,4 @@ jobs:
         run: |
           version=$(jq -r .version target/dist/mri.json)
           test "$GITHUB_REF_NAME" = "mri-v$version"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes target/dist/*
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "MRI Rust $version" --notes-file CHANGELOG.md target/dist/*

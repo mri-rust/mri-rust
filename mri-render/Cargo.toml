@@ -1,6 +1,6 @@
 [package]
 name = "mri-render"
-description = "Render MRI slices, montages and binary mask overlays as PNG images"
+description = "Render MRI slices, montages and binary mask overlays as PNG images or plain text"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,12 +13,12 @@ keywords = ["mri", "nifti", "neuroimaging", "png"]
 workspace = true
 
 [dependencies]
-mri-core = { version = "0.3.0-dev.1", path = "../mri-core" }
-mri-process = { version = "0.3.0-dev.1", path = "../mri-process" }
+mri-core = { version = "0.3.0", path = "../mri-core" }
+mri-process = { version = "0.3.0", path = "../mri-process" }
 png = "0.18"
 
 [dev-dependencies]
-mri-flair = { version = "0.3.0-dev.1", path = "../mri-flair" }
-mri-fake = { version = "0.3.0-dev.1", path = "../mri-fake" }
-mri-nifti = { version = "0.3.0-dev.1", path = "../mri-nifti" }
+mri-flair = { version = "0.3.0", path = "../mri-flair" }
+mri-fake = { version = "0.3.0", path = "../mri-fake" }
+mri-nifti = { version = "0.3.0", path = "../mri-nifti" }
 serde_json = "1"

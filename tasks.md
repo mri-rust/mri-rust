@@ -1,5 +1,25 @@
 # MRI Rust tasks
 
+## Release 0.3.0
+
+- [x] Merge the 0.2.1 help fix history, update all crate versions and
+  verify the eight public Cargo packages, including `mri-render` and
+  `mri-flair`. Keep the private `xtask` out of registry publication.
+- [ ] Publish and install the crates.io release. Check the Cargo package
+  versions, standalone CLI and wrapper against the release commit.
+- [ ] Verify the GitHub release archives, Windows ZIP and Chocolatey
+  package, both Debian packages, Scoop manifest and Homebrew formula
+  against the published checksums. Update the tap and Scoop bucket.
+- [ ] Deploy [GitHub Pages](https://mri-rust.github.io/) and verify the
+  release links, local WebAssembly module and offline demo.
+- [ ] Track [Chocolatey moderation](https://community.chocolatey.org/packages/mri)
+  and [WinGet review](https://github.com/microsoft/winget-pkgs/pull/524769).
+  Confirm installation from both public catalogs after approval.
+- [ ] **Signed APT feed.** Select the project signing key and distribution
+  URL, publish the fingerprint independently, upload signed indexes and
+  verify `apt update` and `apt install mri` from a clean Debian system.
+  Until then, install a checksummed local amd64 or arm64 release package.
+
 ## Pure Rust migration
 
 Follow the [pure Rust requirement](spec/index.md#pure-rust-requirement).
@@ -18,10 +38,11 @@ The UI exception covers the viewer and documentation site.
   release contents with `cargo xtask`. Use the platform package tools
   for Debian and Chocolatey. See [packaging](packaging/README.md).
 - [x] **Tooling.** Run CI, APT and site publishing from the Rust task runner.
-- [x] **Binary release dependency.** Pin the public Rust `itk` Git revision
-  and include the toolkit's license and notice in each distribution.
-- [ ] **Cargo release dependency.** Switch to registry `itk` 0.1.0 once
-  the configured minimum publication age permits it. Verify the packaged workspace.
+- [x] **Binary release dependency.** Include the Rust toolkit's license
+  and notice in each distribution.
+- [x] **Cargo release dependency.** Pin registry `itk` 0.1.0 without default
+  features. Verify its source against the earlier Git dependency, check
+  the notices and package the workspace with registry checksums.
 - [ ] **Cross-platform checks.** Review the resolved feature tree, build
   scripts and linked libraries when dependencies change. Exercise all
   release platforms before tagging. Preserve independent reference data
