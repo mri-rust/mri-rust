@@ -21,6 +21,9 @@ use mri_core::Volume;
 use mri_process::{check_mask, spacing_mm, spatial_info, stats};
 use std::io::Write;
 
+mod signal;
+pub use signal::SignalTrace;
+
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 /// Anatomical views have rightward screen directions R, R, A respectively.

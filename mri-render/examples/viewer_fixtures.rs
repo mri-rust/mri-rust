@@ -43,5 +43,21 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         units: 16,
     };
     mri_nifti::write_series(directory.join("timed.nii.gz"), &series)?;
+    // Adjacent spikes are closer than one display pixel. Frame 1002 is
+    // neither extreme and must still be individually selectable.
+    let mut long = mri_core::Series::new([2, 2, 2, 32767], vec![-9.5; 8 * 32767])?;
+    for chunk in long.voxels_mut().as_chunks_mut::<8>().0 {
+        chunk[7] = 0.;
+    }
+    for (frame, value) in [
+        (0, -12.),
+        (1000, 80.),
+        (1001, -80.),
+        (1002, 17.),
+        (32766, 12.),
+    ] {
+        long.voxels_mut()[8 * frame + 7] = value;
+    }
+    mri_nifti::write_series(directory.join("signal.nii.gz"), &long)?;
     Ok(())
 }

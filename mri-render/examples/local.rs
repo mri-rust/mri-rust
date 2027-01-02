@@ -2,7 +2,7 @@
 //! The host supplies a command byte separately from the selected file.
 use mri_core::{Geometry, Timing};
 use mri_process::{sample_stats, spacing_mm, spatial_info, voxel_affine_mm};
-use mri_render::{IntensityWindow, Plane};
+use mri_render::{IntensityWindow, Plane, SignalTrace};
 use serde_json::json;
 use std::io::{self, Read, Write};
 
@@ -125,6 +125,32 @@ fn contrast(input: &mut impl Read) -> Result<Vec<u8>> {
     Ok(gray)
 }
 
+// Receive only the chosen voxel's little-endian intensity bytes. This keeps
+// each interaction bounded by the frame count, regardless of the grid size.
+fn signal(input: &mut impl Read) -> Result<Vec<u8>> {
+    let frames = usize::from(u16::from_le_bytes(read(input)?));
+    let columns = usize::from(u16::from_le_bytes(read(input)?));
+    if !(1..=32767).contains(&frames) || !(1..=1024).contains(&columns) {
+        return Err("invalid signal plot dimensions".into());
+    }
+    let mut bytes = vec![0; frames * 4];
+    input.read_exact(&mut bytes)?;
+    let samples: Vec<_> = bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .copied()
+        .map(f32::from_le_bytes)
+        .collect();
+    let trace = SignalTrace::new(&samples, columns)?;
+    let stats = trace.stats;
+    Ok(serde_json::to_vec(&json!({
+        "min": f64::from(stats.min), "max": f64::from(stats.max), "mean": stats.mean,
+        "minFrame": stats.min_frame, "maxFrame": stats.max_frame,
+        "stdDev": stats.std_dev, "tsnr": stats.tsnr, "indices": trace.indices
+    }))?)
+}
+
 fn main() -> io::Result<()> {
     let mut input = io::stdin().lock();
     // Stable failures never expose image contents or free-text metadata.
@@ -143,6 +169,7 @@ fn main() -> io::Result<()> {
         [1] => coordinates(&mut input).unwrap_or_default(),
         [2] => contrast(&mut input).unwrap_or_default(),
         [3] => demo().unwrap_or_default(),
+        [4] => signal(&mut input).unwrap_or_default(),
         _ => vec![],
     };
     io::stdout().lock().write_all(&data)

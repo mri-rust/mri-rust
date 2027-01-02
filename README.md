@@ -8,7 +8,8 @@ and the CLI commands for exporting the same slices.
 Choose **Open local file** in the [viewer](https://mri-rust.github.io/#viewer)
 to inspect a 3D or 4D NIfTI-1 file on your device. **Try 4D demo** plays
 a synthetic series with a moving sphere. Pause or drag the frame slider
-to inspect the same voxel over time. Tilted scans open in native
+to inspect the same voxel over time. Select **Max** or **Min** on the
+signal graph to jump to the first frame at that intensity. Tilted scans open in native
 I, J and K planes with RAS coordinates in millimetres. Adjust **Black**
 and **White** to change contrast across all three views. The Rust
 WebAssembly reader accepts `.nii` and `.nii.gz` up to 64 MiB and 8,388,608
@@ -144,6 +145,9 @@ mri resample source.nii aligned.nii --reference target.nii --method linear
 
 Recreate the [4D viewer demo](https://mri-rust.github.io/#viewer) with the
 development build. The sphere reaches voxel (47, 32, 16) in frame 8 at 2 s.
+Select that voxel in the demo and compare the graph with `series-info`.
+The mean, population standard deviation and temporal signal-to-noise ratio
+use every frame, independent of contrast and mask settings.
 
 ```sh
 mri fake --moving --frames 16 --seed 42 --shape 64,64,32 -o moving.nii.gz

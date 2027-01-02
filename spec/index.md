@@ -269,6 +269,19 @@ Write to a temporary file and refuse to replace an existing output.
   Play loops from the last frame to the first. Pause on manual frame
   selection or when the tab becomes hidden. Reset stops at frame zero.
   A single-frame series has no playback controls.
+- For multi-frame series, plot the selected voxel's scaled intensity against
+  zero-based frame number. The marker follows playback. Pointer or touch
+  selection, arrow keys, Page Up and Page Down (ten frames), Home and End
+  pause playback and seek. Max and Min jump to the first frame at each
+  extreme. A constant signal has a centred horizontal line and no jump
+  buttons. Its temporal signal-to-noise ratio is undefined.
+- Rust computes the signal mean, population standard deviation and signed
+  tSNR from all frames using the same function as `series-info --voxel`.
+  Contrast and masking do not affect these values. For a display width of
+  W columns (at most 1,024), keep up to 2W + 2 vertices. Preserve both
+  endpoints and the minimum and maximum in each contiguous interior block
+  in time order. The marker and voxel readout use the original sample even
+  when a frame is omitted from the line.
 - Convert finite NIfTI seconds, milliseconds or microseconds to seconds
   in Rust. With a positive interval and finite offset, show the offset plus
   the frame index times the interval. Schedule playback using the nearest

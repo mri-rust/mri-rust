@@ -8,6 +8,11 @@ maps intensities to [0, 1], with zero for constant input.
 cutoff and zero elsewhere. Both transformations preserve geometry and
 reject nonfinite values before making changes.
 
+`signal_stats(&samples)` accepts a time course from `Series::signal`. It
+reports the first frame at each extreme, the minimum, maximum, mean,
+population standard deviation and temporal signal-to-noise ratio (tSNR).
+The ratio is signed and is `None` for a constant signal.
+
 ## Region and mask processing
 
 ```rust

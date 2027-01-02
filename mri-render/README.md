@@ -26,5 +26,10 @@ require axis-aligned spatial transforms. Use `Plane::I`, `Plane::J` or
 `Plane::K` for native slices of an oblique volume. The corresponding
 wrapper feature is `mri/render`.
 
+For a 4D voxel time course, `SignalTrace::new(&samples, columns)` returns
+ordered frame indices for drawing a line and statistics from every frame.
+Long signals keep the endpoints and each block's extremes. Use the original
+samples for exact cursor values between plotted points.
+
 See the [snapshot specification](https://github.com/mri-rust/mri-rust/blob/main/spec/index.md#png-snapshots)
 for orientation, aspect ratio, size limits and windowing.

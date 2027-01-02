@@ -46,6 +46,53 @@ pub fn sample_stats(samples: &[f32]) -> Result<Stats, Error> {
     })
 }
 
+/// Summary of a single voxel's scaled intensities across all frames.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SignalStats {
+    pub min: f32,
+    pub max: f32,
+    /// First zero-based frame at the minimum intensity.
+    pub min_frame: usize,
+    /// First zero-based frame at the maximum intensity.
+    pub max_frame: usize,
+    pub mean: f64,
+    /// Population standard deviation.
+    pub std_dev: f64,
+    /// Mean divided by the population standard deviation, undefined for a flat signal.
+    pub tsnr: Option<f64>,
+}
+
+/// Summarize a nonempty finite time course, such as `Series::signal`.
+/// Keep the sign of the mean when reporting temporal signal-to-noise.
+pub fn signal_stats(samples: &[f32]) -> Result<SignalStats, Error> {
+    let Stats { min, max, mean } = sample_stats(samples)?;
+    let (mut min_frame, mut max_frame) = (0, 0);
+    let mut squared_deviations = 0.;
+    for (index, &value) in samples.iter().enumerate() {
+        if value < samples[min_frame] {
+            min_frame = index;
+        }
+        if value > samples[max_frame] {
+            max_frame = index;
+        }
+        squared_deviations += (f64::from(value) - mean).powi(2);
+    }
+    let std_dev = (squared_deviations / samples.len() as f64).sqrt();
+    Ok(SignalStats {
+        min,
+        max,
+        min_frame,
+        max_frame,
+        mean,
+        std_dev,
+        tsnr: if std_dev > 0. {
+            Some(mean / std_dev)
+        } else {
+            None
+        },
+    })
+}
+
 /// Linearly scale to [0, 1]. Constant images become all zeros.
 pub fn normalize(volume: &mut Volume) -> Result<(), Error> {
     let range = stats(volume)?;
@@ -69,6 +116,23 @@ pub fn threshold(volume: &mut Volume, cutoff: f32) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn signal_summary_uses_all_frames_and_preserves_sign() {
+        let s = signal_stats(&[-5., -1., -5., -1.]).unwrap();
+        assert_eq!((s.min_frame, s.max_frame), (0, 1));
+        assert_eq!(
+            (s.min, s.max, s.mean, s.std_dev, s.tsnr),
+            (-5., -1., -3., 2., Some(-1.5))
+        );
+        let extremes = signal_stats(&[f32::MIN, f32::MAX]).unwrap();
+        assert_eq!(extremes.std_dev, f64::from(f32::MAX));
+        assert_eq!(extremes.tsnr, Some(0.));
+        assert_eq!(signal_stats(&[-1.]).unwrap().tsnr, None);
+        assert_eq!(signal_stats(&[5.; 32]).unwrap().tsnr, None);
+        assert_eq!(signal_stats(&[]), Err(Error::Length));
+        assert_eq!(signal_stats(&[0., f32::NAN]), Err(Error::NonFinite));
+    }
 
     #[test]
     fn extremes_and_constant() {

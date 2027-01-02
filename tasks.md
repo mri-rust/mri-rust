@@ -157,9 +157,10 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
 - [x] **4D playback.** Open local series, scrub linked views and play
   with recorded timing or a labelled preview rate. Recreate the synthetic
   moving sphere with `mri fake --moving --frames 16 --shape 64,64,32 --seed 42`.
-- [ ] **Voxel signal plot.** Link a time course to the selected voxel and
-  frame. Compare against `series-info --voxel`, including constant signals,
-  unknown timing, long series and signed intensities.
+- [x] **Voxel signal plot.** Linked the signal graph to the voxel and
+  playback frame. Test direct jumps to extrema, constant and signed signals,
+  unknown timing and 32,767-frame series. The viewer and `series-info --voxel`
+  share Rust statistics.
 - [ ] **BIDS and diffusion metadata**. Resolve inherited
   sidecars. Gradient counts and directions are now checked against frames. Test conflicting
   metadata, missing fields, and coordinate conventions. Expose an allowlist

@@ -211,14 +211,12 @@ impl Advanced {
                     }
                 }
                 if let Some(values) = signal {
-                    let mean = values.iter().map(|v| f64::from(*v)).sum::<f64>() / n as f64;
-                    let sd = (values
-                        .iter()
-                        .map(|v| (f64::from(*v) - mean).powi(2))
-                        .sum::<f64>()
-                        / n as f64)
-                        .sqrt();
-                    let tsnr = if sd > 0. { Some(mean / sd) } else { None };
+                    let process::SignalStats {
+                        mean,
+                        std_dev: sd,
+                        tsnr,
+                        ..
+                    } = process::signal_stats(&values)?;
                     if json {
                         report["voxel"] = serde_json::json!(voxel);
                         report["signal"] = serde_json::json!(values);
