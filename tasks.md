@@ -173,10 +173,10 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
   Lines plus optional axial contact sheets at a fixed RAS point. Check
   duplicate basenames, filename opt-in, missing files, axis permutations,
   reflected grids, late checksum errors and failed tile positions.
-- [ ] **Terminal preview** (optional CLI feature, medium).
-  Evaluate a simple text-mode preview over SSH before adding terminal-specific
-  graphics. Reuse slice rendering. Test narrow terminals, redirected output,
-  and restoring terminal state on cancellation.
+- [x] **Terminal preview.** `mri preview` reuses snapshot rendering with
+  area-weighted ASCII cells and mask markers. Check narrow terminals,
+  redirected output, tile isolation and early pipe closure. The command
+  leaves terminal settings untouched.
 
 ### Larger investigations
 

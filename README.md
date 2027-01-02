@@ -153,6 +153,21 @@ origin. The threshold leaves exactly that voxel in the mask. Run
 `mri coords FILE` without a point to inspect the selected transform,
 axis directions, spacing, and tilt using just the 3D or 4D header.
 
+### Preview an image in the terminal
+
+Use the [development build](INSTALL.md#directly-from-github) to inspect
+an image over SSH or save a plain-text preview.
+
+```sh
+mri fake --flair --shape 64,64,17 --ti-ms 2000 -o flair.nii.gz
+mri preview flair.nii.gz
+mri preview flair.nii.gz --grid 2 2 --width 64 --height 32 > slices.txt
+```
+
+Denser characters represent brighter pixels. Add `--mask mask.nii` to
+mark coverage with `X`. The preview uses the same orientation and intensity
+window as a PNG. Small features can disappear at terminal resolution.
+
 ### Export a slice or montage
 
 The [development build](INSTALL.md#directly-from-github) can write a PNG

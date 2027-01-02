@@ -25,6 +25,7 @@ mod sheet;
 pub use sheet::ContactSheet;
 mod signal;
 pub use signal::SignalTrace;
+mod text;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -103,6 +104,7 @@ impl IntensityWindow {
 /// Eight-bit grayscale or interleaved RGB, stored left to right, top to bottom.
 pub struct Raster {
     size: [usize; 2],
+    grid: [usize; 2],
     pixels: Vec<u8>,
     channels: usize,
     indices: Vec<usize>,
@@ -297,6 +299,7 @@ impl Snapshot {
         }
         Ok(Raster {
             size: [width, height],
+            grid: [columns, rows],
             pixels,
             channels,
             indices,

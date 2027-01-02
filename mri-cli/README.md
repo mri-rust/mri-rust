@@ -124,6 +124,20 @@ voxel centres. Supply either a zero-based voxel position or a world point
 in millimetres. Neither is rounded or clipped to the image bounds.
 See the [coordinate conventions](../spec/index.md#coordinate-inspection).
 
+## Terminal preview on main
+
+```sh
+mri preview data.nii --plane sagittal --slice 12
+mri preview series.nii.gz --frame 0 --plane k --width 40 --height 16
+mri preview data.nii --grid 2 2 --window 0 100 --mask mask.nii.gz > slices.txt
+```
+
+The plain ASCII preview fits the terminal. Redirected output uses a maximum
+of 80 columns and 40 rows. Override either bound with `--width` (1–512)
+or `--height` (1–256). Bright pixels use dense characters. An `X` means
+the character overlaps the mask, even if only partly. No header or path
+is included. The image itself may still contain identifying details.
+
 ## PNG snapshots on main
 
 ```sh

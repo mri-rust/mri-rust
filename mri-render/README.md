@@ -26,6 +26,11 @@ require axis-aligned spatial transforms. Use `Plane::I`, `Plane::J` or
 `Plane::K` for native slices of an oblique volume. The corresponding
 wrapper feature is `mri/render`.
 
+Call `raster.ascii(80, 40)?` for a plain text view up to 80 columns wide
+and 40 lines high. The renderer uses area averages for grayscale and
+marks any mask coverage with `X`. Each tile gets a whole number of cells.
+The result includes trailing spaces and a final newline.
+
 For images in the same world space, create a `ContactSheet` with an RAS
 centre and millimetres per pixel. Use `place` on each frame of interest,
 `mark_failed` for unusable inputs and `write_png` for the complete sheet.

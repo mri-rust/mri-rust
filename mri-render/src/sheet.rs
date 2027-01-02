@@ -39,6 +39,7 @@ impl ContactSheet {
         let height = count.div_ceil(columns) * STRIDE;
         let image = Raster {
             size: [width, height],
+            grid: [columns, count.div_ceil(columns)],
             pixels: vec![48; width * height],
             channels: 1,
             indices: Vec::new(),

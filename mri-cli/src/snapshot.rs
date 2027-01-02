@@ -1,7 +1,10 @@
 use clap::{Args, ValueEnum};
 use mri_nifti::{Result, read, read_frame};
 use mri_render::{Plane, Slices, Snapshot};
-use std::path::{Path, PathBuf};
+use std::{
+    io::{self, IsTerminal, Write},
+    path::{Path, PathBuf},
+};
 
 #[derive(Clone, Copy, ValueEnum)]
 enum View {
@@ -22,6 +25,33 @@ pub(super) struct Command {
     input: PathBuf,
     /// New .png file
     output: PathBuf,
+    #[command(flatten)]
+    options: Options,
+}
+
+#[derive(Args)]
+#[command(
+    after_help = "Bright values use denser characters. X marks any mask coverage. Output has no labels or terminal escape sequences. Redirected output defaults to 80 columns by 40 rows.
+
+Examples
+  mri preview scan.nii.gz --plane coronal --slice 32
+  mri preview series.nii.gz --frame 0 --grid 2 2 --width 60 --height 24"
+)]
+pub(super) struct Preview {
+    /// Input .nii or .nii.gz file
+    input: PathBuf,
+    #[command(flatten)]
+    options: Options,
+    /// Maximum columns (1–512)
+    #[arg(long, value_parser=clap::value_parser!(u16).range(1..=512))]
+    width: Option<u16>,
+    /// Maximum rows (1–256)
+    #[arg(long, value_parser=clap::value_parser!(u16).range(1..=256))]
+    height: Option<u16>,
+}
+
+#[derive(Args)]
+struct Options {
     /// Anatomical plane or native axis held constant
     #[arg(long, value_enum, default_value = "axial")]
     plane: View,
@@ -37,14 +67,13 @@ pub(super) struct Command {
     /// Zero-based frame index, required for 4-D input
     #[arg(long)]
     frame: Option<usize>,
-    /// Tint a matching 3-D binary mask orange
+    /// Overlay a matching 3-D binary mask (orange in PNG, X in text)
     #[arg(long)]
     mask: Option<PathBuf>,
 }
 
-impl Command {
-    pub(super) fn execute(self) -> Result<()> {
-        let mut temp = new_png(&self.output)?;
+impl Options {
+    fn render(self, input: &Path) -> Result<mri_render::Raster> {
         let plane = match self.plane {
             View::Axial => Plane::Axial,
             View::Coronal => Plane::Coronal,
@@ -61,17 +90,54 @@ impl Command {
         };
         let window = self.window.as_deref().map(TryInto::try_into).transpose()?;
         let image = match self.frame {
-            Some(index) => read_frame(self.input, index)?,
-            None => read(self.input)?,
+            Some(index) => read_frame(input, index)?,
+            None => read(input)?,
         };
         let mask = self.mask.map(read).transpose()?;
-        let preview = Snapshot {
+        Snapshot {
             plane,
             slices,
             window,
         }
-        .render(&image, mask.as_ref())?;
-        preview.write_png(temp.as_file_mut())?;
+        .render(&image, mask.as_ref())
+    }
+}
+
+impl Preview {
+    pub(super) fn execute(self) -> Result<()> {
+        let stdout = io::stdout();
+        let (cols, rows) = if stdout.is_terminal() {
+            terminal_size::terminal_size()
+                .map(|(w, h)| {
+                    (
+                        w.0.saturating_sub(1).clamp(1, 512),
+                        h.0.saturating_sub(1).clamp(1, 256),
+                    )
+                })
+                .unwrap_or((79, 23))
+        } else {
+            (80, 40)
+        };
+        let text = self.options.render(&self.input)?.ascii(
+            self.width.unwrap_or(cols).into(),
+            self.height.unwrap_or(rows).into(),
+        )?;
+        let mut out = stdout.lock();
+        if let Err(error) = out.write_all(text.as_bytes()).and_then(|_| out.flush())
+            && error.kind() != io::ErrorKind::BrokenPipe
+        {
+            return Err(error.into());
+        }
+        Ok(())
+    }
+}
+
+impl Command {
+    pub(super) fn execute(self) -> Result<()> {
+        let mut temp = new_png(&self.output)?;
+        self.options
+            .render(&self.input)?
+            .write_png(temp.as_file_mut())?;
         temp.persist_noclobber(self.output).map_err(|e| e.error)?;
         Ok(())
     }

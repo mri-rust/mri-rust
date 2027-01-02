@@ -407,6 +407,27 @@ Write to a temporary file and refuse to replace an existing output.
   foreground pixels, rounding halves up. Leave other pixels grayscale.
   Resample labels explicitly with nearest neighbours when needed.
 
+## Terminal preview
+
+`mri preview INPUT` uses the PNG snapshot rules for frames, windows,
+planes, slice selection, grid layout, spacing, masks and input limits.
+Write only printable ASCII and LF to stdout, including trailing spaces
+to maintain equal row widths. Do not change the terminal mode or send
+escape sequences. A pipe closed by the reader ends the preview normally.
+
+- When stdout is a terminal, reserve one column and one row for wrapping
+  and the prompt. Use 79 × 23 if size detection fails. Redirected output
+  defaults to 80 × 40 regardless of the controlling terminal. Override
+  the bounds independently with `--width` (1–512) and `--height` (1–256).
+- Fit each tile using the physical aspect of the rendered image and
+  characters twice as tall as wide. Round to whole cells. Reject bounds
+  too small to give each tile at least one cell in each direction.
+  No cell may mix slices.
+- Average displayed grayscale values weighted by pixel area inside the
+  character cell. Map to the nearest level of ` .:-=+*#%@` from dark to
+  bright. Use `X` wherever any masked pixel covers positive area. Small
+  features may disappear and mask coverage may look larger in text.
+
 ## Linked documentation viewer
 
 - The website displays the 128 × 128 × 41 seed-42 phantom. It accepts

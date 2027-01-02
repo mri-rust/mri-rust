@@ -17,7 +17,7 @@ use std::{path::PathBuf, process::ExitCode};
     bin_name = "mri",
     version,
     about = "Read, write and process 3-D and 4-D NIfTI images",
-    after_help = "Try a synthetic image\n  mri fake --seed 42 -o sample.nii.gz\n  mri info sample.nii.gz\n  mri snapshot sample.nii.gz preview.png --grid 4 3\n\nUse .nii or .nii.gz inputs. Output files must be new."
+    after_help = "Try a synthetic image\n  mri fake --seed 42 -o sample.nii.gz\n  mri info sample.nii.gz\n  mri preview sample.nii.gz\n  mri snapshot sample.nii.gz preview.png --grid 4 3\n\nUse .nii or .nii.gz inputs. Output files must be new."
 )]
 struct Args {
     #[command(subcommand)]
@@ -87,6 +87,8 @@ enum Command {
     Roi(roi::Roi),
     /// Export one MRI slice or a montage as a PNG image
     Snapshot(snapshot::Command),
+    /// Print a slice or montage as plain ASCII on standard output
+    Preview(snapshot::Preview),
     /// Rewrite a volume as float32, optionally changing compression
     Convert { input: PathBuf, output: PathBuf },
     /// Measure voxel count, range, mean and population standard deviation
@@ -170,6 +172,7 @@ fn execute(command: Command) -> Result<()> {
         Command::Coords(command) => command.execute(),
         Command::Roi(command) => command.execute(),
         Command::Snapshot(command) => command.execute(),
+        Command::Preview(command) => command.execute(),
         Command::Fake {
             output,
             shape,
