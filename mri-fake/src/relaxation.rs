@@ -2,6 +2,9 @@
 use mri_core::{Error, Volume, voxel_count};
 use mri_flair::Sequence;
 
+/// Synthetic fluid compartment as [T1 in ms, T2 in ms, relative density].
+pub const PHANTOM_FLUID: [f32; 3] = [4000., 2000., 1.];
+
 /// Select the quantity stored in a geometric relaxation phantom.
 #[derive(Clone, Copy, Debug)]
 pub enum Contrast {
@@ -18,7 +21,7 @@ pub fn relaxation_phantom(shape: [usize; 3], contrast: Contrast) -> Result<Volum
     let mut values = Vec::with_capacity(voxel_count(shape)?);
     // Precompute signals once per compartment, using the same precision as the maps.
     let [fluid, inner, outer, focus] = [
-        [4000_f32, 2000., 1.],
+        PHANTOM_FLUID,
         [900., 75., 0.75],
         [1400., 100., 0.85],
         [1700., 220., 0.95],

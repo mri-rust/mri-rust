@@ -62,7 +62,7 @@ enum Command {
     /// Simulate fluid-attenuated inversion recovery (FLAIR) for research
     #[command(
         subcommand,
-        after_help = "Ideal magnitude model. Use quantitative maps in milliseconds, not T1- or T2-weighted scans. No clinical validation.\n\nExamples\n  mri fake --flair -o phantom.nii.gz\n  mri flair signal --t1-ms 4000 --t2-ms 2000\n  mri flair synthesize out.nii.gz --t1 t1.nii --t2 t2.nii --pd pd.nii --report"
+        after_help = "Finite-TR model with optional partial inversion. Use quantitative maps in milliseconds, not T1- or T2-weighted scans. No clinical validation.\n\nExamples\n  mri fake --flair -o phantom.nii.gz\n  mri flair signal --t1-ms 4000 --t2-ms 2000\n  mri flair sweep --t1-ms 4000 --t2-ms 2000 --inversion-factor 0.8\n  mri flair synthesize out.nii.gz --t1 t1.nii --t2 t2.nii --pd pd.nii --report"
     )]
     Flair(flair::Flair),
     /// Inspect a 3-D volume or a 3-D/4-D header

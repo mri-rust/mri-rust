@@ -1,7 +1,7 @@
-//! Idealized fluid-attenuated inversion recovery (FLAIR) magnitude simulation.
+//! Fluid-attenuated inversion recovery (FLAIR) simulation.
 //! For research and synthetic fixtures. No scanner-specific calibration.
 //!
-//! All times are in milliseconds. The finite-TR model approximates an ideal
+//! All times are in milliseconds. The finite-TR model supports ideal and partial
 //! inversion followed by a spin echo. See the [model and limitations](https://github.com/mri-rust/mri-rust/blob/main/spec/index.md#flair-simulation).
 //!
 //! ```
@@ -19,6 +19,8 @@ pub enum Error {
     Relaxation,
     Density,
     Grid,
+    InversionFactor,
+    Sweep,
 }
 
 impl std::fmt::Display for Error {
@@ -28,6 +30,8 @@ impl std::fmt::Display for Error {
             Self::Relaxation => "expected positive finite T1 and T2 in milliseconds (both zero allowed only for map background)",
             Self::Density => "proton density must be finite and nonnegative",
             Self::Grid => "quantitative maps must have identical dimensions and spatial metadata",
+            Self::InversionFactor => "inversion factor must be finite and in (0, 1]",
+            Self::Sweep => "sweep needs 2 to 4096 samples and increasing, distinct inversion times",
         })
     }
 }
@@ -39,6 +43,22 @@ pub struct Sequence {
     tr_ms: f64,
     ti_ms: f64,
     te_ms: f64,
+    factor: f64,
+}
+
+/// A point on a signed inversion recovery curve, before magnitude reconstruction.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sample {
+    pub ti_ms: f64,
+    pub signed_signal: f64,
+}
+
+fn validate_factor(factor: f64) -> Result<(), Error> {
+    if factor > 0. && factor <= 1. {
+        Ok(())
+    } else {
+        Err(Error::InversionFactor)
+    }
 }
 
 impl Sequence {
@@ -55,19 +75,41 @@ impl Sequence {
             tr_ms,
             ti_ms,
             te_ms,
+            factor: 1.,
         })
+    }
+
+    /// Keep TI fixed and apply Mz(after) = -factor × Mz(before).
+    /// A factor of 1 is perfect inversion. Zero would be saturation.
+    pub fn with_inversion_factor(self, factor: f64) -> Result<Self, Error> {
+        validate_factor(factor)?;
+        Ok(Self { factor, ..self })
     }
 
     /// Choose TI to null one positive T1 under the finite-TR model.
     pub fn nulling(tr_ms: f64, te_ms: f64, t1_ms: f64) -> Result<Self, Error> {
+        Self::nulling_with_factor(tr_ms, te_ms, t1_ms, 1.)
+    }
+
+    /// Calculate a new TI for a spatially uniform inversion factor in (0, 1].
+    pub fn nulling_with_factor(
+        tr_ms: f64,
+        te_ms: f64,
+        t1_ms: f64,
+        factor: f64,
+    ) -> Result<Self, Error> {
+        validate_factor(factor)?;
         if !t1_ms.is_finite() || t1_ms <= 0. {
             return Err(Error::Relaxation);
         }
-        // -T1 log((1 + exp(-TR/T1))/2), stable even for long T1.
-        let ti_ms = -t1_ms * (0.5 * (-tr_ms / t1_ms).exp_m1()).ln_1p();
-        Self::new(tr_ms, ti_ms, te_ms)
+        // Stable for long T1 and weak inversion.
+        let ti_ms = -t1_ms * (factor / (1. + factor) * (-tr_ms / t1_ms).exp_m1()).ln_1p();
+        Self::new(tr_ms, ti_ms, te_ms)?.with_inversion_factor(factor)
     }
 
+    pub fn inversion_factor(self) -> f64 {
+        self.factor
+    }
     pub fn tr_ms(self) -> f64 {
         self.tr_ms
     }
@@ -80,14 +122,55 @@ impl Sequence {
 
     /// Magnitude in proton-density units. T1 and T2 must be positive.
     pub fn signal(self, t1_ms: f64, t2_ms: f64, pd: f64) -> Result<f64, Error> {
+        Ok(self.signed_signal(t1_ms, t2_ms, pd)?.abs())
+    }
+
+    /// Signed echo signal. A negative value precedes the model's zero crossing.
+    pub fn signed_signal(self, t1_ms: f64, t2_ms: f64, pd: f64) -> Result<f64, Error> {
         if !pd.is_finite() || pd < 0. {
             return Err(Error::Density);
         }
         if !t1_ms.is_finite() || !t2_ms.is_finite() || t1_ms <= 0. || t2_ms <= 0. {
             return Err(Error::Relaxation);
         }
-        let recovery = (-self.tr_ms / t1_ms).exp_m1() - 2. * (-self.ti_ms / t1_ms).exp_m1();
-        Ok(pd * recovery.abs() * (-self.te_ms / t2_ms).exp())
+        let recovery = self.factor * (-self.tr_ms / t1_ms).exp_m1()
+            - (1. + self.factor) * (-self.ti_ms / t1_ms).exp_m1();
+        Ok(pd * recovery.clamp(-1., 1.) * (-self.te_ms / t2_ms).exp())
+    }
+
+    /// Sample from this sequence's TI through `end_ms` inclusive. All
+    /// other settings stay fixed. The grid need not contain the exact null.
+    pub fn sweep(
+        self,
+        end_ms: f64,
+        samples: usize,
+        t1_ms: f64,
+        t2_ms: f64,
+        pd: f64,
+    ) -> Result<Vec<Sample>, Error> {
+        Self::new(self.tr_ms, end_ms, self.te_ms)?;
+        if !(2..=4096).contains(&samples) || end_ms <= self.ti_ms {
+            return Err(Error::Sweep);
+        }
+        let mut curve = Vec::with_capacity(samples);
+        let mut previous = 0.;
+        for index in 0..samples {
+            let ti_ms = if index + 1 == samples {
+                end_ms
+            } else {
+                self.ti_ms + (end_ms - self.ti_ms) * (index as f64 / (samples - 1) as f64)
+            };
+            if ti_ms <= previous || ti_ms > end_ms {
+                return Err(Error::Sweep);
+            }
+            let point = Self { ti_ms, ..self };
+            curve.push(Sample {
+                ti_ms,
+                signed_signal: point.signed_signal(t1_ms, t2_ms, pd)?,
+            });
+            previous = ti_ms;
+        }
+        Ok(curve)
     }
 
     /// Synthesize a 3-D magnitude image from co-registered quantitative

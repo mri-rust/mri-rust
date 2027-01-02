@@ -210,11 +210,22 @@ fn measure(input: &mut impl Read, phantom: bool) -> Result<Vec<u8>> {
 // Render only the central plane of the synthetic 128 × 128 × 41 phantom.
 // Its normalized z coordinate is identical to a single slice at depth 1.
 fn flair(input: &mut impl Read) -> Result<Vec<u8>> {
-    let ti = u16::from_le_bytes(read(input)?);
-    let sequence = match ti {
-        0 => mri_flair::Sequence::nulling(9000., 100., 4000.)?,
-        500..=4000 => mri_flair::Sequence::new(9000., f64::from(ti), 100.)?,
-        _ => return Err("demo inversion time out of range".into()),
+    use mri_flair::Sequence;
+    let [percent] = read(input)?;
+    if !(50..=100).contains(&percent) {
+        return Err("demo inversion factor out of range".into());
+    }
+    let factor = f64::from(percent) / 100.;
+    let ti = f64::from_le_bytes(read(input)?);
+    let [t1, t2, pd] = mri_fake::PHANTOM_FLUID.map(f64::from);
+    let null = Sequence::nulling_with_factor(9000., 100., t1, factor)?;
+    let at = |ms| Sequence::new(9000., ms, 100.)?.with_inversion_factor(factor);
+    let sequence = if ti == 0. {
+        null
+    } else if (500. ..=4000.).contains(&ti) {
+        at(ti)?
+    } else {
+        return Err("demo inversion time out of range".into());
     };
     let image = mri_fake::relaxation_phantom([128, 128, 1], mri_fake::Contrast::Flair(sequence))?;
     let slice = mri_render::Snapshot {
@@ -223,6 +234,8 @@ fn flair(input: &mut impl Read) -> Result<Vec<u8>> {
     }
     .render(&image, None)?;
     let mut result = sequence.ti_ms().to_le_bytes().to_vec();
+    result.extend_from_slice(&null.ti_ms().to_le_bytes());
+    result.extend_from_slice(&sequence.signed_signal(t1, t2, pd)?.to_le_bytes());
     for point in [[73, 64, 0], [64, 64, 0], [89, 70, 0]] {
         result.extend_from_slice(
             &image
@@ -230,6 +243,9 @@ fn flair(input: &mut impl Read) -> Result<Vec<u8>> {
                 .ok_or("missing phantom point")?
                 .to_le_bytes(),
         );
+    }
+    for point in at(500.)?.sweep(4000., 351, t1, t2, pd)? {
+        result.extend_from_slice(&(point.signed_signal as f32).to_le_bytes());
     }
     result.extend_from_slice(slice.pixels());
     Ok(result)

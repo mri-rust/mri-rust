@@ -97,10 +97,16 @@ and known phantoms. No clinical performance is implied.
 - [x] **Interactive FLAIR comparison.** Use the Rust model in WebAssembly.
   Keep a fixed display window and reference, show compartment signals and
   reproduce the chosen inversion time with the CLI. Test offline operation.
-- [ ] **FLAIR validation.** Evaluate nonideal inversion efficiency and
-  residual fluid signal against independent phantom measurements. Keep
-  ideal and extended models separately selectable and report assumptions.
-  Assess a multi-echo simulation before supporting scanner-specific protocols.
+- [x] **Partial inversion and recovery curves.** Add a uniform inversion
+  factor with perfect inversion as the default. Compare signed signal
+  against independent longitudinal recovery steps. Verify that the
+  analytic null can fall between samples and that the viewer reproduces
+  `mri flair sweep` while holding TI fixed or recalculating it.
+- [ ] **Measured FLAIR validation.** Compare predicted residual fluid
+  signal against independent phantom measurements with known T1, T2,
+  inversion factor and timings. Allow for a common signal scale and
+  quantify residuals at held-out delays. Assess tissue-dependent inversion
+  and echo trains before supporting scanner-specific protocols.
 
 ### Further validation
 

@@ -6,7 +6,7 @@ The default build includes `nifti`, `process`, `render`, `fake`, `flair`, and `c
 defaults for the core volume type alone. Enable individual features for
 library use. Both `render` and `cli` include the PNG encoder. The renderer
 uses the processing crate for geometry, mask checks and intensity limits.
-Use `mri::flair::Sequence` to simulate the ideal inversion recovery signal
+Use `mri::flair::Sequence` to simulate ideal or partial inversion recovery
 from quantitative T1 and T2 maps and optional proton density.
 
 ```rust

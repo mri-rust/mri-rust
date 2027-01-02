@@ -1,6 +1,6 @@
 [package]
 name = "mri-flair"
-description = "Ideal inversion recovery signals and synthetic FLAIR contrast from quantitative MRI maps"
+description = "Inversion recovery curves and synthetic FLAIR contrast from quantitative MRI maps"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

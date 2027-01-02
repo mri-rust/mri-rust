@@ -26,12 +26,19 @@ mri fake --map t2 -o t2.nii.gz
 mri fake --map pd -o pd.nii.gz
 mri flair synthesize rebuilt.nii.gz --t1 t1.nii.gz --t2 t2.nii.gz --pd pd.nii.gz --report
 mri flair signal --t1-ms 4000 --t2-ms 2000 --ti-ms 1000
+mri flair sweep --t1-ms 4000 --t2-ms 2000 --inversion-factor 0.8 \
+  --range-ms 500 4000 --samples 71 > curve.json
 ```
 
 The two synthetic images have identical voxel values. Timing options
 `--tr-ms`, `--te-ms` and either `--ti-ms` or `--null-t1-ms` work with
 `fake --flair`, `flair synthesize` and `flair signal`. Supply quantitative
 T1 and T2 maps in milliseconds. See [FLAIR simulation](../spec/index.md#flair-simulation).
+
+All four commands accept `--inversion-factor` between 0 (excluded) and
+1 (perfect inversion, the default). For `sweep`, supply a range of
+inversion times. The JSON includes signed signal and magnitude at each
+sample, plus the analytic tissue null even when it falls outside the range.
 
 ## Inspection on main
 

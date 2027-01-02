@@ -57,6 +57,27 @@ Use `mri flair synthesize` with aligned quantitative relaxation maps in
 milliseconds. Ordinary T1- and T2-weighted images cannot supply these values.
 This is a simulation for research. See the [model and limits](spec/index.md#flair-simulation).
 
+### Compare partial inversion at fixed and recalculated delays
+
+In the [FLAIR demo](https://mri-rust.github.io/#flair), set the inversion
+factor to 0.80, then select **Null fluid**. These commands reproduce the
+comparison and save the signed recovery curve and magnitudes as JSON.
+
+```sh
+mri fake --flair --shape 128,128,41 --inversion-factor 0.8 \
+  --ti-ms 2371.762486572792 -o held.nii
+mri fake --flair --shape 128,128,41 --inversion-factor 0.8 -o tuned.nii
+mri batch held.nii tuned.nii --world-mm 64 64 20 \
+  --pixel-mm 0.5 --window 0 0.5 --sheet comparison.png
+mri flair sweep --t1-ms 4000 --t2-ms 2000 --inversion-factor 0.8 > curve.json
+```
+
+![Synthetic fluid signal at the original delay on the left and after recalculating TI on the right](spec/partial-inversion.png)
+
+The original delay leaves a simulated fluid magnitude of 0.0851. At
+2,027.34 ms the model predicts a null. The CLI reports this calculated
+delay separately because it can fall between sampled points.
+
 ### Inspect an image without reading its voxels
 
 The 0.3 development version can inspect a 3D or 4D header and produce a
@@ -236,7 +257,7 @@ and [our algorithm and limits](spec/index.md#diffusion-series).
 | [mri-process](mri-process/) | `process` | Intensity processing, mask operations, N4 integration, resampling and MP-PCA |
 | [mri-render](mri-render/) | `render` | Slice and montage rendering, mask overlays and PNG export |
 | [mri-fake](mri-fake/) | `fake` | Seeded phantoms, moving targets and quantitative tissue maps |
-| [mri-flair](mri-flair/) | `flair` | Ideal inversion recovery signals and synthetic FLAIR images |
+| [mri-flair](mri-flair/) | `flair` | Inversion recovery curves and synthetic FLAIR images |
 | [mri-cli](mri-cli/) | `cli` | Argument parsing and command implementations |
 
 The development wrapper enables all six features by default.

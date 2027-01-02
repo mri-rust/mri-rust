@@ -1,4 +1,4 @@
-//! Experimental quantitative-map synthesis using the ideal spin-echo model.
+//! Experimental quantitative-map synthesis and inversion recovery curves.
 use crate::info::print_json;
 use clap::{Args, Subcommand, ValueEnum};
 use mri_fake::Contrast;
@@ -28,13 +28,42 @@ impl From<Map> for Contrast {
 }
 
 #[derive(Args, Default, PartialEq)]
-pub(super) struct Timing {
+pub(super) struct Model {
     /// Model repetition time in milliseconds (default 9000)
     #[arg(long)]
     tr_ms: Option<f64>,
     /// Model echo time in milliseconds (default 100)
     #[arg(long)]
     te_ms: Option<f64>,
+    /// Fraction of longitudinal magnetization inverted, in (0, 1] (default 1)
+    #[arg(long)]
+    inversion_factor: Option<f64>,
+}
+
+impl Model {
+    fn at(&self, ti_ms: f64) -> Result<Sequence> {
+        Ok(Sequence::new(
+            self.tr_ms.unwrap_or(9000.),
+            ti_ms,
+            self.te_ms.unwrap_or(100.),
+        )?
+        .with_inversion_factor(self.inversion_factor.unwrap_or(1.))?)
+    }
+
+    fn nulling(&self, t1_ms: f64) -> Result<Sequence> {
+        Ok(Sequence::nulling_with_factor(
+            self.tr_ms.unwrap_or(9000.),
+            self.te_ms.unwrap_or(100.),
+            t1_ms,
+            self.inversion_factor.unwrap_or(1.),
+        )?)
+    }
+}
+
+#[derive(Args, Default, PartialEq)]
+pub(super) struct Timing {
+    #[command(flatten)]
+    model: Model,
     /// Explicit inversion time in milliseconds (overrides automatic nulling)
     #[arg(long, conflicts_with = "null_t1_ms")]
     ti_ms: Option<f64>,
@@ -45,30 +74,50 @@ pub(super) struct Timing {
 
 impl Timing {
     pub(super) fn sequence(&self) -> Result<Sequence> {
-        let tr = self.tr_ms.unwrap_or(9000.);
-        let te = self.te_ms.unwrap_or(100.);
-        Ok(match self.ti_ms {
-            Some(ti) => Sequence::new(tr, ti, te)?,
-            None => Sequence::nulling(tr, te, self.null_t1_ms.unwrap_or(4000.))?,
-        })
+        match self.ti_ms {
+            Some(ti) => self.model.at(ti),
+            None => self.model.nulling(self.null_t1_ms.unwrap_or(4000.)),
+        }
     }
+}
+
+#[derive(Args)]
+pub(super) struct Tissue {
+    /// Tissue T1 in milliseconds
+    #[arg(long)]
+    t1_ms: f64,
+    /// Tissue T2 in milliseconds
+    #[arg(long)]
+    t2_ms: f64,
+    /// Relative proton density
+    #[arg(long, default_value_t = 1.)]
+    pd: f64,
 }
 
 #[derive(Subcommand)]
 pub(super) enum Flair {
-    /// Predict one ideal magnitude and print the model timings as JSON
+    /// Predict signed signal and magnitude and print the model timings as JSON
     Signal {
-        /// Tissue T1 in milliseconds
-        #[arg(long)]
-        t1_ms: f64,
-        /// Tissue T2 in milliseconds
-        #[arg(long)]
-        t2_ms: f64,
-        /// Relative proton density
-        #[arg(long, default_value_t = 1.)]
-        pd: f64,
+        #[command(flatten)]
+        tissue: Tissue,
         #[command(flatten)]
         timing: Timing,
+    },
+    /// Sample the recovery curve over an inclusive range of inversion times
+    #[command(
+        after_help = "Example\n  mri flair sweep --t1-ms 4000 --t2-ms 2000 --inversion-factor 0.8 --range-ms 500 4000 --samples 71\n\nThe analytic null can lie between samples or outside the chosen range."
+    )]
+    Sweep {
+        #[command(flatten)]
+        tissue: Tissue,
+        #[command(flatten)]
+        model: Model,
+        /// First and last inversion times in milliseconds
+        #[arg(long, num_args=2, value_names=["START","END"], default_values=["500","4000"])]
+        range_ms: Vec<f64>,
+        /// Number of evenly spaced points, from 2 to 4096
+        #[arg(long, default_value_t = 351)]
+        samples: usize,
     },
     /// Synthesize a 3-D magnitude image from aligned quantitative maps
     #[command(
@@ -96,18 +145,42 @@ pub(super) enum Flair {
 
 impl Flair {
     pub(super) fn execute(self) -> Result<()> {
+        let sweep = matches!(self, Self::Sweep { .. });
         let (sequence, mut report) = match self {
             Self::Signal {
-                t1_ms,
-                t2_ms,
-                pd,
+                tissue: Tissue { t1_ms, t2_ms, pd },
                 timing,
             } => {
                 let sequence = timing.sequence()?;
-                let signal = sequence.signal(t1_ms, t2_ms, pd)?;
+                let signed = sequence.signed_signal(t1_ms, t2_ms, pd)?;
                 (
                     sequence,
-                    json!({"t1_ms":t1_ms,"t2_ms":t2_ms,"pd":pd,"signal":signal}),
+                    json!({"t1_ms":t1_ms,"t2_ms":t2_ms,"pd":pd,"signal":signed.abs(),"signed_signal":signed}),
+                )
+            }
+            Self::Sweep {
+                tissue: Tissue { t1_ms, t2_ms, pd },
+                model,
+                range_ms,
+                samples,
+            } => {
+                let sequence = model.at(range_ms[0])?;
+                let curve = sequence.sweep(range_ms[1], samples, t1_ms, t2_ms, pd)?;
+                let null_time = model
+                    .nulling(t1_ms)
+                    .ok()
+                    .filter(|_| pd > 0.)
+                    .map(Sequence::ti_ms);
+                let points: Vec<_> = curve.iter().map(|point| json!({
+                    "ti_ms":point.ti_ms, "signed_signal":point.signed_signal, "signal":point.signed_signal.abs()
+                })).collect();
+                (
+                    sequence,
+                    json!({
+                        "t1_ms":t1_ms,"t2_ms":t2_ms,"pd":pd,"range_ms":range_ms,
+                        "null_ti_ms":null_time, "null_in_range":null_time.is_some_and(|t| (range_ms[0]..=range_ms[1]).contains(&t)),
+                        "samples":points
+                    }),
                 )
             }
             Self::Synthesize {
@@ -134,9 +207,16 @@ impl Flair {
             }
         };
         report["tr_ms"] = json!(sequence.tr_ms());
-        report["ti_ms"] = json!(sequence.ti_ms());
+        if !sweep {
+            report["ti_ms"] = json!(sequence.ti_ms());
+        }
         report["te_ms"] = json!(sequence.te_ms());
-        report["model"] = json!("ideal_ir_magnitude");
+        report["inversion_factor"] = json!(sequence.inversion_factor());
+        report["model"] = if sequence.inversion_factor() == 1. {
+            json!("ideal_ir_magnitude")
+        } else {
+            json!("partial_ir_magnitude")
+        };
         print_json(report)
     }
 }

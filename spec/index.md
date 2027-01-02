@@ -93,23 +93,49 @@ coverage and remaining work.
 
 [Fluid-attenuated inversion recovery](https://en.wikipedia.org/wiki/Fluid-attenuated_inversion_recovery)
 uses an inversion delay to suppress fluid signal. The Rust implementation
-simulates the magnitude for one ideal spin echo. It follows the finite-TR
+simulates one spin echo. The default of perfect inversion follows the finite-TR
 approximation in [Mathews et al., equation 2](https://mriquestions.com/uploads/3/4/5/7/34572113/mathews-et-al-1999-brain-gadolinium-enhanced-fast-fluid-attenuated-inversion-recovery-mr-imaging.pdf#page=7)
 and the [magnitude convention in equation 8](https://pmc.ncbi.nlm.nih.gov/articles/PMC11118255/).
 
+For partial inversion, use a uniform factor δ with
+`Mz(after) = −δ × Mz(before)`. This follows the inversion factor
+convention of [Kellman et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC3775900/).
+The related efficiency convention is `e = (1 + δ) / 2`. The CLI takes δ.
+Assume zero longitudinal magnetization after excitation. The fraction
+recovered before the next inversion is `1 − exp(−(TR − TI)/T1)`.
+Apply the inversion factor, allow recovery for TI and apply echo decay.
+
 ```text
-signal = PD × |1 − 2 exp(−TI/T1) + exp(−TR/T1)| × exp(−TE/T2)
-TI_null = −T1 × ln((1 + exp(−TR/T1)) / 2)
+recovery = 1 − (1 + δ) exp(−TI/T1) + δ exp(−TR/T1)
+signed_signal = PD × recovery × exp(−TE/T2)
+signal = |signed_signal|
+TI_null = −T1 × ln((1 + δ exp(−TR/T1)) / (1 + δ))
 ```
 
 - All times are milliseconds. TR is repetition time, TI inversion time and
   TE echo time. Use finite positive times with TI + TE < TR. For very long
-  TR relative to T1 the null approaches T1 × ln(2). Use `exp_m1` and
+  TR relative to T1 the null approaches T1 × ln(1 + δ). Use `exp_m1` and
   `ln_1p` in float64 to reduce cancellation for long T1.
 - The example defaults are TR 9,000, TE 100 and a target T1 of 4,000,
   giving TI ≈ 2,371.76. Override the target with `--null-t1-ms` or choose
   `--ti-ms` directly. The two options are mutually exclusive.
-- `mri flair signal` reports one predicted magnitude and its inputs as JSON.
+- `--inversion-factor` accepts finite values in (0, 1]. The default 1
+  selects `ideal_ir_magnitude`. Smaller values select `partial_ir_magnitude`.
+  Zero would saturate the magnetization and has no positive inversion null.
+  Pass `--ti-ms` to hold the delay fixed. Otherwise recalculate the delay
+  using the factor and target T1. Reports include `model` and `inversion_factor`.
+- `mri flair signal` reports `signed_signal`, its magnitude `signal`, and
+  the simulation inputs. A negative signed value precedes the zero crossing.
+- `mri flair sweep` evaluates one tissue over `--range-ms START END`.
+  Both limits must be valid inversion times and START must precede END.
+  Choose 2–4,096 evenly spaced points with `--samples`. The default grid
+  includes both endpoints from 500 through 4,000 ms in 10 ms steps.
+  Each JSON entry in `samples` includes `ti_ms`, `signed_signal` and
+  `signal`. The analytic `null_ti_ms` uses the supplied tissue T1 and
+  is independent of the grid. `null_in_range` includes both endpoints.
+  Return null and false respectively for zero density or if the calculated
+  null cannot fit the sequence timings.
+- Map synthesis always produces magnitude images.
   `mri flair synthesize` reads co-registered 3D **quantitative** T1 and T2
   maps in milliseconds. Optional PD is finite, nonnegative relative proton
   density. Default to one in tissue. Both relaxation times zero denote
@@ -120,7 +146,10 @@ TI_null = −T1 × ln((1 + exp(−TR/T1)) / 2)
 - `mri fake --flair` and `mri fake --map t1|t2|pd` share a noise-free
   geometric phantom. The table contains illustrative constants for tests.
   The [interactive example](https://mri-rust.github.io/#flair) uses the
-  central axial slice, a common 0–0.5 window and a 1,000 ms reference.
+  central axial slice, a common 0–0.5 window and a 1,000 ms reference
+  with perfect inversion. Changing the factor holds the full precision TI
+  fixed. **Null fluid** retunes the delay. The graph shows signed fluid
+  signal and the readouts below the TI slider show compartment magnitudes.
 
 | Compartment | T1 (ms) | T2 (ms) | Relative PD |
 | --- | ---: | ---: | ---: |
@@ -129,8 +158,10 @@ TI_null = −T1 × ln((1 + exp(−TR/T1)) / 2)
 | Outer tissue | 1400 | 100 | 0.85 |
 | Long-T2 focus | 1700 | 220 | 0.95 |
 
-This experimental model assumes perfect inversion and omits echo trains,
-flow, field variation, noise and partial volume effects. Ordinary weighted
+This experimental model applies one factor across all tissues and voxels.
+It omits echo trains, flow, field variation, noise and partial volume effects.
+The tests use analytic and synthetic fixtures. Measured phantom validation
+is still pending. Ordinary weighted
 scans cannot be substituted for quantitative maps. The simulation does
 not identify pathology, estimate scanner settings or predict clinical
 performance. The example timings are for the synthetic phantom only.

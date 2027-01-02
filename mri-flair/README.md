@@ -1,6 +1,6 @@
 # mri-flair
 
-Simulate ideal fluid-attenuated inversion recovery (FLAIR) magnitude in Rust.
+Simulate fluid-attenuated inversion recovery (FLAIR) in Rust.
 The library depends only on `mri-core`. Enable the `flair` wrapper feature
 to access it as `mri::flair`.
 
@@ -13,6 +13,13 @@ fn main() -> Result<(), mri_flair::Error> {
     assert!(fluid < 1e-12);
     let early = Sequence::new(9000., 1000., 100.)?;
     assert!(early.signal(4000., 2000., 1.)? > 0.4);
+    let held = model.with_inversion_factor(0.8)?;
+    assert!(held.signal(4000., 2000., 1.)? > 0.08);
+    let tuned = Sequence::nulling_with_factor(9000., 100., 4000., 0.8)?;
+    assert!(tuned.signal(4000., 2000., 1.)? < 1e-12);
+    let curve = early.with_inversion_factor(0.8)?.sweep(4000., 301, 4000., 2000., 1.)?;
+    assert!(curve[0].signed_signal < 0.);
+    assert!(curve[300].signed_signal > 0.);
     Ok(())
 }
 ```
@@ -20,6 +27,13 @@ fn main() -> Result<(), mri_flair::Error> {
 `Sequence::new(tr_ms, ti_ms, te_ms)` specifies all three times.
 `Sequence::nulling(tr_ms, te_ms, target_t1_ms)` calculates the inversion
 time for a specified T1. All times use milliseconds.
+
+The default inversion factor is 1. Use `with_inversion_factor` to keep TI
+fixed or `nulling_with_factor` to recalculate TI. The factor is the fraction
+of the pre-pulse longitudinal magnetization retained with reversed sign.
+`signal` returns the magnitude of `signed_signal`. The `sweep` method
+evaluates signed signal from the sequence's TI through the supplied end
+time, including both endpoints.
 
 Use `model.synthesize(&t1, &t2, Some(&pd))` with aligned 3D quantitative
 maps. Use `None` for unit proton density in tissue. Both relaxation times
