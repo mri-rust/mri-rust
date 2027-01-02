@@ -31,6 +31,8 @@ class Mri < Formula
   end
 
   test do
+    assert_equal shell_output("#{bin}/mri fake --help"), shell_output("#{bin}/mri fake")
+    refute_path_exists testpath/"phantom.nii.gz"
     system "#{bin}/mri", "fake", "--shape", "4,5,6", "-o", "test.nii"
     assert_match "4 × 5 × 6", shell_output("#{bin}/mri info test.nii")
   end

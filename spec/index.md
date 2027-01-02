@@ -58,6 +58,9 @@ coverage and remaining work.
   1 mm spacing, seed zero and output `phantom.nii.gz`. No external data
   or random device is needed to generate the values.
 - Running `mri` without arguments prints the same help as `mri --help`.
+  A bare `mri fake` prints `mri fake --help` to standard output and
+  exits successfully without creating a file. Supply an option such as
+  `mri fake -o phantom.nii.gz` to generate an image with the default settings.
   CLI status codes are 0 for success or help, 1 for execution failures,
   and 2 for argument parsing errors. `info` prints dimensions, spacing, minimum,
   maximum, and mean to standard output. File-writing commands are quiet

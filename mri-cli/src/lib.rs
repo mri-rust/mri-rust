@@ -258,12 +258,12 @@ fn execute(command: Command) -> Result<()> {
 
 /// Run the command with process arguments. Runtime failures return status 1.
 pub fn run() -> ExitCode {
-    // A first launch from a package manager has no arguments. Show the
-    // same help as an explicit request and preserve all parse errors.
-    if std::env::args_os().len() == 1 {
-        Args::parse_from(["mri", "--help"]);
+    // Ask clap for normal long help before it fills in generation defaults.
+    let mut args: Vec<_> = std::env::args_os().collect();
+    if args.len() == 1 || (args.len() == 2 && args[1] == "fake") {
+        args.push("--help".into());
     }
-    match execute(Args::parse().command) {
+    match execute(Args::parse_from(args).command) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("mri: {e}");

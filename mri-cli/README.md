@@ -4,6 +4,8 @@ Command-line tools for MRI volumes.
 
 The `mri` wrapper and the standalone `mri-cli` binary both call
 `mri_cli::run()`. Run `cargo run -p mri-cli -- fake --help` from the workspace.
+Both `mri` and `mri fake` print help and exit successfully when run without
+options. Run `mri fake -o phantom.nii.gz` to generate the default phantom.
 
 ```sh
 mri fake --seed 42 -o data.nii.gz
