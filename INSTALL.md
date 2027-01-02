@@ -37,16 +37,18 @@ The standalone CLI crate can also be installed with
 
 ## Package channels
 
-Cargo and Homebrew are available now. WinGet and Chocolatey commands require approval
-of the respective community submissions. For direct downloads see the
+Cargo, Homebrew and Chocolatey are available now. On Windows x64,
+`choco install mri` installs the latest approved release. Check the
+[Chocolatey version history](https://community.chocolatey.org/packages/mri#versionhistory)
+for updates awaiting review. For direct downloads see the
 [GitHub releases](https://github.com/mri-rust/mri-rust/releases).
 
 | Channel | One-time setup or prerequisite | Install |
 | --- | --- | --- |
 | Cargo | Rust 1.99 or newer | `cargo install mri` |
-| WinGet | After community approval, Windows x64 | `winget install --id mri-rust.mri --exact` |
+| WinGet | Windows x64, once [Microsoft publishes the package](https://github.com/microsoft/winget-pkgs/pull/524769) | `winget install --id mri-rust.mri --exact` |
 | Homebrew | [Public MRI tap](https://github.com/mri-rust/homebrew-tap) | `brew install mri-rust/tap/mri` |
-| Chocolatey | Use a feed containing the approved package, or add the local feed below | `choco install mri` |
+| Chocolatey | Windows x64, [Chocolatey Community Repository](https://community.chocolatey.org/packages/mri) or the local feed below | `choco install mri` |
 | Scoop | After the bucket is published, run `scoop bucket add mri-rust https://github.com/mri-rust/scoop-bucket` | `scoop install mri` |
 | Debian and Ubuntu | Add a signed source as described below | `sudo apt install mri` |
 
