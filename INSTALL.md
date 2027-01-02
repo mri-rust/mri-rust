@@ -74,8 +74,17 @@ brew trust --formula mri-rust/tap/mri
 brew install mri
 ```
 
-Homebrew installs the packaged release. Use the GitHub build above for
-commands under development.
+To upgrade an existing install, run
+
+```sh
+brew update
+brew upgrade mri-rust/tap/mri
+mri --version
+```
+
+From version 0.2.1, `mri fake` displays help and creates no file. Run
+`mri fake -o phantom.nii.gz` to generate a phantom with the default settings.
+Use the GitHub build above for commands under development.
 
 ### Local Windows package
 

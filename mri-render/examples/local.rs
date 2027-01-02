@@ -1,7 +1,9 @@
 //! In-memory NIfTI viewer bridge. Compile for wasm32-wasip1.
 //! The host supplies a command byte separately from the selected file.
 use mri_core::{Geometry, Timing};
-use mri_process::{sample_stats, spacing_mm, spatial_info, voxel_affine_mm};
+use mri_process::{
+    VoxelBox, sample_stats, spacing_mm, spatial_info, voxel_affine_mm, voxel_volume_mm3,
+};
 use mri_render::{IntensityWindow, Plane, SignalTrace};
 use serde_json::json;
 use std::io::{self, Read, Write};
@@ -50,6 +52,7 @@ fn preview(
     let range = sample_stats(samples)?;
     let header = serde_json::to_vec(&json!({
         "shape": shape, "spacing": spacing, "axes": axes, "reverse": reverse,
+        "voxelMm3": voxel_volume_mm3(geometry)?,
         "native": native, "world": world, "range": [range.min, range.max],
         "frames": frames, "series": timing.is_some(),
         "interval": timing.and_then(Timing::interval_seconds),
@@ -114,15 +117,24 @@ fn contrast(input: &mut impl Read) -> Result<Vec<u8>> {
         return Err("sample limit".into());
     }
     let mut gray = vec![0; count];
+    display_values(input, &mut gray, |value| window.gray(value))?;
+    Ok(gray)
+}
+
+fn display_values<T>(
+    input: &mut impl Read,
+    output: &mut [T],
+    map: impl Fn(f32) -> T,
+) -> io::Result<()> {
     let mut block = [0; 6 * 1024];
-    for pixels in gray.chunks_mut(1024) {
+    for pixels in output.chunks_mut(1024) {
         let records = &mut block[..6 * pixels.len()];
         input.read_exact(records)?;
         for (pixel, &[_, _, a, b, c, d]) in pixels.iter_mut().zip(records.as_chunks::<6>().0) {
-            *pixel = window.gray(f32::from_le_bytes([a, b, c, d]));
+            *pixel = map(f32::from_le_bytes([a, b, c, d]));
         }
     }
-    Ok(gray)
+    Ok(())
 }
 
 // Receive only the chosen voxel's little-endian intensity bytes. This keeps
@@ -151,6 +163,50 @@ fn signal(input: &mut impl Read) -> Result<Vec<u8>> {
     }))?)
 }
 
+fn triple(input: &mut impl Read) -> io::Result<[usize; 3]> {
+    let mut point = [0; 3];
+    for index in &mut point {
+        *index = usize::from(u16::from_le_bytes(read(input)?));
+    }
+    Ok(point)
+}
+
+// Take corners from the UI, then use only scaled values, regardless of
+// contrast or mask mode. The static phantom's display values are rounded,
+// so recreate the original float32 samples for that preview.
+fn measure(input: &mut impl Read, phantom: bool) -> Result<Vec<u8>> {
+    let first = triple(input)?;
+    let last = triple(input)?;
+    let (region, voxel_mm3, means) = if phantom {
+        let image = mri_fake::phantom([128, 128, 41], 42)?;
+        let region = VoxelBox::new(image.shape(), first, last)?;
+        (
+            region,
+            voxel_volume_mm3(&image.geometry)?,
+            region.mean_signal(image.voxels())?,
+        )
+    } else {
+        let shape = triple(input)?;
+        let region = VoxelBox::new(shape, first, last)?;
+        let frames = usize::from(u16::from_le_bytes(read(input)?));
+        let count = mri_core::series_count([shape[0], shape[1], shape[2], frames])?;
+        let voxel_mm3 = f64::from_le_bytes(read(input)?);
+        if count > MAX_SAMPLES || !voxel_mm3.is_finite() || voxel_mm3 <= 0. {
+            return Err("invalid region input".into());
+        }
+        let mut samples = vec![0.; count];
+        display_values(input, &mut samples, std::convert::identity)?;
+        (region, voxel_mm3, region.mean_signal(&samples)?)
+    };
+    let mut data = Vec::with_capacity(12 + 4 * means.len());
+    data.extend_from_slice(&(region.count() as u32).to_le_bytes());
+    data.extend_from_slice(&(voxel_mm3 * region.count() as f64).to_le_bytes());
+    for mean in means {
+        data.extend_from_slice(&mean.to_le_bytes());
+    }
+    Ok(data)
+}
+
 fn main() -> io::Result<()> {
     let mut input = io::stdin().lock();
     // Stable failures never expose image contents or free-text metadata.
@@ -170,6 +226,8 @@ fn main() -> io::Result<()> {
         [2] => contrast(&mut input).unwrap_or_default(),
         [3] => demo().unwrap_or_default(),
         [4] => signal(&mut input).unwrap_or_default(),
+        [5] => measure(&mut input, false).unwrap_or_default(),
+        [6] => measure(&mut input, true).unwrap_or_default(),
         _ => vec![],
     };
     io::stdout().lock().write_all(&data)

@@ -157,6 +157,15 @@ mri series-info moving.nii.gz --voxel 47 32 16
 mri snapshot moving.nii.gz frame.png --frame 8 --slice 16 --window 0 200
 ```
 
+To measure a region in the demo, choose **Start region** at the centre
+(32, 32, 16), move the crosshair to (30, 30, 14) and choose **Measure**.
+The plot shows the mean of all 27 voxels in each frame. Reproduce it
+with the development CLI and save the selection as a 3D binary mask.
+
+```sh
+mri roi moving.nii.gz --from 32 32 16 --to 30 30 14 --mask-output box.nii.gz --json
+```
+
 For an example with a fixed structure and varying noise, omit `--moving`.
 
 ```sh

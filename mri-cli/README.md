@@ -75,9 +75,15 @@ Masks must be binary and have the same grid and geometry as the image.
 The normalization commands set values outside the mask to zero.
 
 Use `clean-mask` for component filtering or closing, `resample` to match a
-reference grid, and `bias-correct` for N4 in Rust. The 4D commands are `frame`, `series-info` and
+reference grid, and `bias-correct` for N4 in Rust. The 4D commands include `frame`, `series-info` and
 experimental `denoise`. Each accepts `--help` for its precise input contract.
 
 Use `mri fake --moving --frames 16 --shape 64,64,32 --seed 42 -o moving.nii.gz`
 to create the 4D viewer demo. Inspect its moving marker with
 `mri series-info moving.nii.gz --voxel 47 32 16`.
+
+Run `mri roi moving.nii.gz --from 32 32 16 --to 30 30 14 --json` to measure
+a box on a 3D or 4D image with a valid transform and known spatial units.
+Both zero-based corners are included. The report gives the voxel count,
+volume in mm³, one spatial mean per frame and temporal statistics of those
+means. Add `--mask-output box.nii.gz` to save a new 3D mask on the input grid.

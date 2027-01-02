@@ -36,6 +36,10 @@ on an orthogonal grid with known spatial units.
 
 ## Advanced operations on main
 
+- `VoxelBox::new(shape, a, b)` selects two inclusive zero-based voxel corners
+  in either order. Use `mean_signal` for one spatial mean per frame and
+  `mask` for a binary volume. Multiply `count()` by `voxel_volume_mm3(&geometry)?`
+  to measure the region in cubic millimetres.
 - `filter_components` uses six-connected foreground. `close_mask` uses a ball in millimetres.
 - `voxel_to_world` and `world_to_voxel` use millimetres. `resample` takes a reference volume and an explicit `Interpolation` method.
 - `spatial_info(&volume.geometry, volume.shape())` reports the selected transform,

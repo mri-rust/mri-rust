@@ -169,6 +169,8 @@ pub use spatial::{
     SpatialForm, SpatialInfo, spatial_info, voxel_affine_mm, voxel_to_world, world_to_voxel,
 };
 mod region;
+mod roi;
+pub use roi::{VoxelBox, voxel_volume_mm3};
 mod smooth;
 
 pub use region::{
@@ -183,6 +185,7 @@ pub enum ProcessError {
     GridMismatch,
     InvalidMask,
     EmptyRegion,
+    RegionBounds,
     NonFinite,
     Percentiles,
     CollapsedRange,
@@ -208,6 +211,7 @@ impl std::fmt::Display for ProcessError {
             Self::GridMismatch => "images must have identical shape and spatial metadata",
             Self::InvalidMask => "mask voxels must be exactly zero or one",
             Self::EmptyRegion => "no foreground voxels selected",
+            Self::RegionBounds => "region corners must be zero-based indices within the image",
             Self::NonFinite => "image intensities must be finite",
             Self::Percentiles => "percentiles must satisfy 0 <= low < high <= 100",
             Self::CollapsedRange => "selected percentiles have the same intensity",

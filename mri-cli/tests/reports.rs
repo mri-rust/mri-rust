@@ -279,3 +279,80 @@ fn coords_uses_only_the_header_and_never_invents_an_orientation() {
     assert_eq!(fail.status.code(), Some(1));
     assert!(fail.stdout.is_empty());
 }
+
+#[test]
+fn roi_reports_frame_means_and_writes_a_reusable_spatial_mask() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let mut series = Series::new([3, 2, 2, 2], (0..24).map(|i| i as f32).collect()).unwrap();
+    series.geometry.affine = [[0., -2., 0., 8.], [1.5, 0., 0., -6.], [0., 0., 3., -9.]];
+    write_series(dir.join("case.nii.gz"), &series).unwrap();
+    let args = [
+        "roi",
+        "case.nii.gz",
+        "--from",
+        "2",
+        "0",
+        "1",
+        "--to",
+        "1",
+        "1",
+        "1",
+        "--mask-output",
+        "box.nii",
+        "--json",
+    ];
+    let result = report(dir, &args);
+    assert_eq!(
+        result,
+        json!({"from":[1,0,1],"to":[2,1,1],"count":4,
+        "volume_mm3":36., "signal":[9.,21.], "mean":15., "std_dev":6., "tsnr":2.5})
+    );
+    assert!(!run(dir, &args).status.success());
+    let mask = mri_nifti::read(dir.join("box.nii")).unwrap();
+    assert_eq!(mask.geometry, series.geometry);
+    let first = series.volume(0).unwrap();
+    let stats = mri_process::region_stats(&first, Some(&mask)).unwrap();
+    assert_eq!((stats.count, stats.mean), (4, 9.));
+    write(dir.join("first.nii"), &first).unwrap();
+    let single = report(
+        dir,
+        &[
+            "roi",
+            "first.nii",
+            "--from",
+            "2",
+            "1",
+            "1",
+            "--to",
+            "2",
+            "1",
+            "1",
+            "--json",
+        ],
+    );
+    assert_eq!(single["signal"], json!([11.]));
+    assert_eq!(single["volume_mm3"], 9.);
+    assert_eq!(single["tsnr"], Value::Null);
+    let bad = run(
+        dir,
+        &[
+            "roi",
+            "first.nii",
+            "--from",
+            "0",
+            "0",
+            "0",
+            "--to",
+            "3",
+            "1",
+            "1",
+            "--mask-output",
+            "bad.nii",
+            "--json",
+        ],
+    );
+    assert!(!bad.status.success());
+    assert!(bad.stdout.is_empty());
+    assert!(!dir.join("bad.nii").exists());
+}

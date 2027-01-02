@@ -2,6 +2,7 @@
 mod advanced;
 mod coords;
 mod info;
+mod roi;
 mod snapshot;
 use clap::{Parser, Subcommand};
 use mri_nifti::{Result, read, write};
@@ -64,6 +65,8 @@ enum Command {
     },
     /// Inspect orientation or convert voxel and world coordinates using only the header
     Coords(coords::Coords),
+    /// Measure an inclusive voxel box in a 3-D image or across all 4-D frames
+    Roi(roi::Roi),
     /// Export one MRI slice or a montage as a PNG image
     Snapshot(snapshot::Command),
     /// Rewrite a volume as float32, optionally changing compression
@@ -145,6 +148,7 @@ fn execute(command: Command) -> Result<()> {
     match command {
         Command::Advanced(command) => command.execute(),
         Command::Coords(command) => command.execute(),
+        Command::Roi(command) => command.execute(),
         Command::Snapshot(command) => command.execute(),
         Command::Fake {
             output,

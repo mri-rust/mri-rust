@@ -161,6 +161,10 @@ previews one fixed synthetic volume. That release cannot compare two scans or in
   playback frame. Test direct jumps to extrema, constant and signed signals,
   unknown timing and 32,767-frame series. The viewer and `series-info --voxel`
   share Rust statistics.
+- [x] **Box regions.** Measure inclusive voxel boxes on 3D and 4D images,
+  export a 3D mask from `mri roi` and plot regional means in the viewer.
+  Check reversed corners, reflected and tilted grids, and offline agreement
+  between Rust and WebAssembly across all frames.
 - [ ] **BIDS and diffusion metadata**. Resolve inherited
   sidecars. Gradient counts and directions are now checked against frames. Test conflicting
   metadata, missing fields, and coordinate conventions. Expose an allowlist

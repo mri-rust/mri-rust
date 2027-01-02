@@ -188,6 +188,23 @@ coverage and remaining work.
   and the offset is zero. The browser demo uses shape 64 × 64 × 32,
   seed 42 and 16 frames.
 
+## Box regions
+
+- `roi` accepts a scalar 3D or 4D image. Each of `--from` and `--to` takes
+  three zero-based voxel indices in source order. Include both corners,
+  normalize bounds independently per axis and reject out-of-grid indices.
+- Report the spatial voxel count and multiply it by the absolute determinant
+  of the active affine's linear part in millimetres to obtain volume in mm³.
+  Require known units and a valid spatial transform. With `--mask-output`,
+  create a new 3D binary mask on the source grid. Refuse to overwrite files.
+- Compute one spatial mean per frame from scaled samples in source order.
+  Sum in float64 and round each mean once to float32. Reject nonfinite
+  data and incomplete frames. For 3D input return a single mean.
+- JSON fields `from` and `to` hold normalized bounds. Report `count`,
+  `volume_mm3` and the full `signal` array. Compute `mean`, population
+  `std_dev` and `tsnr` over that array. Return JSON null for `tsnr`
+  when the temporal variance is zero.
+
 ## PNG snapshots
 
 `mri snapshot INPUT OUTPUT.png` accepts a scalar 3D volume or a 4D
@@ -272,7 +289,11 @@ Write to a temporary file and refuse to replace an existing output.
   Play loops from the last frame to the first. Pause on manual frame
   selection or when the tab becomes hidden. Reset stops at frame zero.
   A single-frame series has no playback controls.
-- For multi-frame series, plot the selected voxel's scaled intensity against
+- Start a box at the crosshair and outline the selection on intersecting
+  slices. Measure fixes the opposite corner and shows the count, volume and
+  current frame's regional mean. Use the regional means for the plot until
+  the selection is cleared. Window and mask changes leave the means unchanged.
+- By default, for multi-frame series, plot the selected voxel's scaled intensity against
   zero-based frame number. The marker follows playback. Pointer or touch
   selection, arrow keys, Page Up and Page Down (ten frames), Home and End
   pause playback and seek. Max and Min jump to the first frame at each

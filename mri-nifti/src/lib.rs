@@ -51,6 +51,17 @@ pub fn read_with_header(path: impl AsRef<Path>) -> Result<(Header, Volume)> {
     Ok((header, image))
 }
 
+/// Read a complete 3-D or 4-D image in one pass, returning the structural
+/// header and scaled samples in x-fastest, frame-last order.
+pub fn read_image(path: impl AsRef<Path>) -> Result<(Header, Vec<f32>)> {
+    decode_stream(
+        BufReader::new(open(path.as_ref())?),
+        None,
+        None,
+        mri_core::MAX_VOXELS,
+    )
+}
+
 /// Read a 3-D scalar NIfTI-1 image and apply intensity scaling once.
 pub fn read(path: impl AsRef<Path>) -> Result<Volume> {
     Ok(read_with_header(path)?.1)
